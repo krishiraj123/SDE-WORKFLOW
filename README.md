@@ -8,8 +8,6 @@ A lightweight, zero-runtime-dependency CLI and multi-host skill/reviewer setup (
 - **Remembers recurring mistakes:** `lessons.json` keeps a small capped diary of repo rules that automatically appear in your review packets.
 - **Protects legacy repos:** Zero files added to your target repo (all state lives under `~/.sde-workflow/state/<repo-id>/`), guards protected paths and BOM/CRLF/LF flips, and provides `sde undo` without touching your real `.git/index`.
 
-> Looking for the original full enterprise v2 roadmap (M0–M8)? It is archived in [docs/implementation-plan.md](docs/implementation-plan.md). You do **not** need it to use the Lean Daily Kit daily.
-
 ---
 
 ## Prerequisites
@@ -29,14 +27,13 @@ A lightweight, zero-runtime-dependency CLI and multi-host skill/reviewer setup (
 ### 1. Clone and verify (optional)
 
 ```powershell
-git clone <your-repo-url> "C:\Users\you\sde-workflow"
+git clone https://github.com/krishiraj123/SDE-WORKFLOW.git "C:\Users\you\sde-workflow"
 cd "C:\Users\you\sde-workflow"
 npm ci
-npm run validate
 npm test
 ```
 
-*(There are **no runtime dependencies** — `npm ci` installs only `yaml` and `smol-toml` for repo validation/tests.)*
+*(There are **no runtime dependencies** — `npm ci` installs only `yaml` to validate the skill/reviewer frontmatter in tests.)*
 
 ### 2. Make `sde` easy to run from any repo
 
@@ -224,7 +221,6 @@ sde lessons --rm L-001
 | `sde learn "<rule>" [--tags a,b]` | Save or bump a rule in `lessons.json` |
 | `sde lessons [--rm L-001] [--json]` | List or remove saved lessons |
 | `sde log [--tail N] [--json]` | View recent compact `dev-log.jsonl` events |
-| `sde stats [--json]` | View recorded metrics (if any) |
 | `sde --help` / `sde --version` | Help and version |
 
 **Exit codes:**
@@ -265,19 +261,15 @@ State lives under `~/.sde-workflow/state/<repo-id>/` (override with `SDE_WORKFLO
 
 ```text
 bin/sde.mjs                   CLI entrypoint (Node >= 22)
-src/core/                     Zero-dep core: exec, git, state, redact, digest, schema, config, metrics
+src/core/                     Zero-dep core: exec, git, state, redact, digest
 src/lean/                     Lean Daily Kit: config, lessons, devlog, check, pack
-src/commands/                 CLI handlers (lean.mjs, stats.mjs)
+src/commands/lean.mjs         CLI command handlers
 assets/lean/                  SKILL.md + copilot/ claude/ opencode/ read-only reviewers
 docs/LEAN-GUIDE.md            1-page quick reference
-docs/implementation-plan.md   Archived full enterprise v2 roadmap (optional future reference)
-test/unit/                    m0, m1, and lean test suites (node:test)
+test/unit/                    core.test.mjs and lean.test.mjs (node:test)
 ```
 
-Run checks inside this repository:
+Run tests inside this repository:
 ```powershell
-npm run validate
 npm test
 ```
-
-> Note: `schemas/`, `profiles/`, `tools.lock.json`, and `scripts/validate.mjs` remain from the M0/M1 foundation so the repo stays contract-validated and ready if you ever want to expand later.

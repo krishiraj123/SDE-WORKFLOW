@@ -2,7 +2,7 @@
   "name": "sde-workflow",
   "version": "0.1.0",
   "private": true,
-  "description": "Phased, engine-owned day-to-day coding workflow with deterministic gates, bounded review loops, and multi-host adapters.",
+  "description": "Lean daily coding workflow CLI with deterministic checks, loop caps, lessons.json, compact dev logs, and fresh-chat review packets for Copilot, Claude Code, and OpenCode.",
   "type": "module",
   "engines": {
     "node": ">=22.0.0"
@@ -11,15 +11,11 @@
     "sde": "./bin/sde.mjs"
   },
   "scripts": {
-    "validate": "node scripts/validate.mjs",
-    "validate:strict": "node scripts/validate.mjs --strict-assets",
-    "test:m0": "node --test test/unit/m0.test.mjs",
-    "test:m1": "node --test test/unit/m1.test.mjs",
+    "test:core": "node --test test/unit/core.test.mjs",
     "test:lean": "node --test test/unit/lean.test.mjs",
-    "test": "npm run test:m0 && npm run test:m1 && npm run test:lean"
+    "test": "npm run test:core && npm run test:lean"
   },
   "devDependencies": {
-    "smol-toml": "1.9.1",
     "yaml": "2.9.1"
   }
 }

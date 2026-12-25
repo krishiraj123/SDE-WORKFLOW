@@ -29,8 +29,5 @@ jobs:
       - name: Install dev dependencies
         run: npm ci
 
-      - name: Validate repository contracts
-        run: npm run validate
-
       - name: Run tests
         run: npm test

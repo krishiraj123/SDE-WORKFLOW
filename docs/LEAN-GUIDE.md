@@ -65,5 +65,3 @@ Matching lessons (up to 8 entries, ~150 tokens) are automatically embedded in `r
 | `worktrees/<wt-id>/snapshot.json` | `sde start` snapshot hash & loop-cap attempt counter |
 | `worktrees/<wt-id>/dev-log.jsonl` | Compact redacted timeline (`start`, `note`, `check`, `undo`) |
 | `worktrees/<wt-id>/review-packet.md` | Self-contained redacted bundle for a fresh review chat (default cap ~6k tokens) |
-
-> **Full v2 reference:** The original enterprise M0–M8 plan remains archived in [implementation-plan.md](implementation-plan.md) if you ever need team mode, mutation testing, or multi-host drivers later.

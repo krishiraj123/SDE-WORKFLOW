@@ -22,7 +22,6 @@ const IMPLEMENTED_COMMANDS = new Map([
   ["learn", () => import("../src/commands/lean.mjs").then((m) => m.runLearnCommand)],
   ["lessons", () => import("../src/commands/lean.mjs").then((m) => m.runLessonsCommand)],
   ["log", () => import("../src/commands/lean.mjs").then((m) => m.runLogCommand)],
-  ["stats", () => import("../src/commands/stats.mjs").then((m) => m.runStatsCommand)],
 ]);
 
 function checkNodeVersion() {
@@ -60,7 +59,6 @@ function printHelp(version) {
     '  learn "<rule>" [--tags a,b]           Save a recurring mistake to lessons.json',
     "  lessons [--rm L-001]                  List or remove saved lessons",
     "  log [--tail N]                        View compact ticket dev log",
-    "  stats [--json]                        Show recorded metrics (if any)",
     "",
     "Exit codes: 0 ok/green, 1 blocked/failed, 2 STOP/needs-human, 3 error, 4 usage.",
   ];

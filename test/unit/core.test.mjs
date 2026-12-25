@@ -13,7 +13,6 @@ import { hostname, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadProfile, mergeProfiles } from "../../src/core/config.mjs";
 import { digestOutput } from "../../src/core/digest.mjs";
 import {
   buildEnv,
@@ -29,7 +28,6 @@ import {
   inspectFileEncoding,
   rollbackToTree,
 } from "../../src/core/git.mjs";
-import { recordMetric, readMetrics, summarizeMetrics } from "../../src/core/metrics.mjs";
 import {
   hashAnchor,
   redactText,
@@ -75,7 +73,36 @@ function initGitRepo(dir) {
   return run;
 }
 
-describe("M1: exec.mjs", () => {
+describe("Core: package & CLI", () => {
+  it("declares Node >= 22 and zero runtime dependencies", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+    assert.equal(pkg.type, "module");
+    assert.equal(pkg.engines?.node, ">=22.0.0");
+    assert.equal(pkg.dependencies, undefined);
+    assert.ok(pkg.devDependencies?.yaml);
+  });
+
+  it("bin/sde.mjs handles help, version, and unknown commands", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
+
+    const help = spawnSync(process.execPath, [BIN, "--help"], { encoding: "utf8", cwd: ROOT });
+    assert.equal(help.status, 0);
+    assert.match(help.stdout, /setup/);
+    assert.match(help.stdout, /pack/);
+    assert.match(help.stdout, /learn/);
+    assert.equal(help.stdout.includes("stats"), false);
+
+    const ver = spawnSync(process.execPath, [BIN, "--version"], { encoding: "utf8", cwd: ROOT });
+    assert.equal(ver.status, 0);
+    assert.equal(ver.stdout.trim(), pkg.version);
+
+    const unknown = spawnSync(process.execPath, [BIN, "stats"], { encoding: "utf8", cwd: ROOT });
+    assert.equal(unknown.status, 4);
+    assert.match(unknown.stderr, /Unknown command/);
+  });
+});
+
+describe("Core: exec.mjs", () => {
   it("enforces strict allowlist env profiles and forced telemetry opt-outs", () => {
     const sourceEnv = {
       PATH: "/usr/bin",
@@ -175,7 +202,7 @@ describe("M1: exec.mjs", () => {
   }
 });
 
-describe("M1: redact.mjs", () => {
+describe("Core: redact.mjs", () => {
   it("redacts connection strings, tokens, JWTs, emails, and dynamic secrets", () => {
     const fakeToken = ["ghp_", "A".repeat(24)].join("");
     const fakeKendo = "KENDO_DEMO_SECRET_987654";
@@ -220,7 +247,7 @@ describe("M1: redact.mjs", () => {
   });
 });
 
-describe("M1: digest.mjs", () => {
+describe("Core: digest.mjs", () => {
   it("strips MSBuild boilerplate, caps test stack traces, and stays within maxTokens", () => {
     const lines = [
       "Determining projects to restore...",
@@ -244,13 +271,12 @@ describe("M1: digest.mjs", () => {
   });
 });
 
-describe("M1: state.mjs", () => {
+describe("Core: state.mjs", () => {
   it("recovers dead PID locks, blocks on alive locks, and swaps current pointer atomically", () => {
     const dir = makeTempDir("sde state test ");
     try {
       const lockPath = join(dir, "repo.lock");
 
-      // Simulate stale dead-PID lock
       writeFileSync(
         lockPath,
         JSON.stringify({
@@ -270,7 +296,6 @@ describe("M1: state.mjs", () => {
       handle.release();
       assert.equal(existsSync(lockPath), false);
 
-      // Atomic pointer swap keeps previousVersion
       const stateRoot = join(dir, "state home");
       const p1 = writeCurrentPointer("0.1.0", { stateRoot });
       assert.equal(p1.version, "0.1.0");
@@ -300,7 +325,7 @@ describe("M1: state.mjs", () => {
   });
 });
 
-describe("M1: git.mjs", () => {
+describe("Core: git.mjs", () => {
   it("snapshots untracked files in paths with spaces without touching user index", async () => {
     const base = makeTempDir("sde git repo ");
     const repoDir = join(base, "my main repo");
@@ -308,7 +333,6 @@ describe("M1: git.mjs", () => {
     try {
       const git = initGitRepo(repoDir);
 
-      // Stage a change in user's real index AND add an untracked file
       writeFileSync(join(repoDir, "tracked.txt"), "staged change\n", "utf8");
       git(["add", "tracked.txt"]);
       const indexBefore = fileHash(join(repoDir, ".git", "index"));
@@ -322,16 +346,14 @@ describe("M1: git.mjs", () => {
         assert.match(diff.patch, /new untracked file\.txt/);
         assert.match(diff.patch, /\+secret line here/);
         assert.match(diff.patch, /\+working edit/);
-
-        // User's real .git/index must be byte-for-byte unchanged
         assert.equal(fileHash(join(repoDir, ".git", "index")), indexBefore);
 
-        // Changed entries detect untracked add
         const { entries } = await getChangedEntries(repoDir, snapA.treeHash);
-        const paths = entries.map((e) => e.path).sort();
-        assert.deepEqual(paths, ["new untracked file.txt", "tracked.txt"]);
+        assert.deepEqual(
+          entries.map((e) => e.path).sort(),
+          ["new untracked file.txt", "tracked.txt"]
+        );
 
-        // Rollback restores modified tracked file and deletes ONLY newly added untracked file
         const rb = await rollbackToTree(repoDir, { targetTree: snapA.treeHash });
         assert.deepEqual(rb.deleted, ["new untracked file.txt"]);
         assert.deepEqual(rb.restored, ["tracked.txt"]);
@@ -342,7 +364,6 @@ describe("M1: git.mjs", () => {
         snapA.cleanup();
       }
 
-      // Linked worktree shares repoId with separate worktreeId
       git(["worktree", "add", "-b", "wt-branch", wtDir]);
       const mainId = await getRepoIdentity(repoDir);
       const wtId = await getRepoIdentity(wtDir);
@@ -374,89 +395,5 @@ describe("M1: git.mjs", () => {
       isBinary: true,
       eol: "none",
     });
-  });
-});
-
-describe("M1: config.mjs, metrics.mjs, and sde stats", () => {
-  it("merges layered profiles with union/replace semantics and catches circular extends", () => {
-    const merged = loadProfile({
-      profileName: "legacy-large",
-      stackNames: ["angular19", "dotnet10"],
-      repoProfile: {
-        name: "my-repo",
-        test: { allowedProjects: ["tests/Unit.Tests.csproj"] },
-        env: { buildAllowlist: ["CUSTOM_KEY"] },
-      },
-    });
-    assert.equal(merged.build.timeoutSec, 900);
-    assert.ok(merged.env.buildAllowlist.includes("KENDO_UI_LICENSE"));
-    assert.ok(merged.env.buildAllowlist.includes("CUSTOM_KEY"));
-    assert.ok(merged.lenses.enabled.includes("angular19"));
-    assert.ok(merged.lenses.enabled.includes("dotnet10"));
-    assert.deepEqual(merged.test.allowedProjects, ["tests/Unit.Tests.csproj"]);
-
-    const direct = mergeProfiles({ a: 1, protectedPaths: ["x"] }, { protectedPaths: ["x", "y"] });
-    assert.deepEqual(direct.protectedPaths, ["x", "y"]);
-
-    const tmpProfiles = makeTempDir("sde circular ");
-    try {
-      writeFileSync(join(tmpProfiles, "defaults.json"), JSON.stringify({ name: "defaults" }));
-      writeFileSync(join(tmpProfiles, "a.json"), JSON.stringify({ name: "a", extends: ["b"] }));
-      writeFileSync(join(tmpProfiles, "b.json"), JSON.stringify({ name: "b", extends: ["a"] }));
-      assert.throws(
-        () => loadProfile({ profileName: "a", profilesDir: tmpProfiles }),
-        /Circular profile extends/
-      );
-    } finally {
-      rmSync(tmpProfiles, { recursive: true, force: true });
-    }
-  });
-
-  it("records metrics safely and serves sde stats on an isolated SDE_WORKFLOW_HOME", async () => {
-    const base = makeTempDir("sde stats ");
-    const repoDir = join(base, "repo");
-    const homeDir = join(base, "sde-home");
-    try {
-      initGitRepo(repoDir);
-      const id = await getRepoIdentity(repoDir);
-
-      await recordMetric(
-        id.repoId,
-        {
-          taskId: "t1",
-          mode: "standard",
-          riskTier: 1,
-          role: "reviewer-correctness",
-          outcome: "done",
-          calls: 2,
-          tokensIn: 1200,
-          tokensOut: 300,
-          tokenSource: "estimated",
-          wallMs: 4200,
-          gateMs: 1200,
-          rollbacks: 0,
-          rounds: 1,
-          escapedBug: false,
-        },
-        { stateRoot: homeDir }
-      );
-
-      const loaded = readMetrics(id.repoId, { stateRoot: homeDir });
-      assert.equal(loaded.length, 1);
-      const summary = summarizeMetrics(loaded);
-      assert.equal(summary.totalTokens, 1500);
-      assert.equal(summary.estimatedCount, 1);
-
-      const cli = spawnSync(process.execPath, [BIN, "stats", "--repo", repoDir, "--json"], {
-        encoding: "utf8",
-        env: { ...process.env, SDE_WORKFLOW_HOME: homeDir },
-      });
-      assert.equal(cli.status, 0, cli.stderr);
-      const parsed = JSON.parse(cli.stdout);
-      assert.equal(parsed.repoId, id.repoId);
-      assert.equal(parsed.totalTokens, 1500);
-    } finally {
-      rmSync(base, { recursive: true, force: true });
-    }
   });
 });

@@ -4,4 +4,3 @@ coverage/
 .DS_Store
 Thumbs.db
 .sde-tmp/
-.validate-denylist.json
