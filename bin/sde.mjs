@@ -12,6 +12,7 @@ const EXIT = Object.freeze({
 });
 
 const IMPLEMENTED_COMMANDS = new Map([
+  ["setup", () => import("../src/commands/lean.mjs").then((m) => m.runSetupCommand)],
   ["init", () => import("../src/commands/lean.mjs").then((m) => m.runInitCommand)],
   ["start", () => import("../src/commands/lean.mjs").then((m) => m.runStartCommand)],
   ["note", () => import("../src/commands/lean.mjs").then((m) => m.runNoteCommand)],
@@ -49,6 +50,7 @@ function printHelp(version) {
     "Usage: sde <command> [options]",
     "",
     "Daily commands:",
+    "  setup [--tools list] [--dry-run]      Install SKILL.md + reviewer (copilot,claude,opencode)",
     "  init [--yes] [--force]                Detect repo config and save config.json",
     '  start "<goal>" [--files a,b]          Snapshot repo & start ticket dev log',
     '  note "<decision>"                     Log a key decision for fresh-chat review',

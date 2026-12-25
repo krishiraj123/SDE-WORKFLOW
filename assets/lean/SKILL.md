@@ -33,8 +33,9 @@ Follow these 4 phases strictly. Stop at every human checkpoint.
 
 ## 4. Handoff to Fresh Review Chat
 - For diffs larger than ~30 lines (or touching auth, tenant, SQL, money, or contracts), run `sde pack`.
-- Give the user the one-liner to paste into a **brand-new chat**:
-  `Use the sde-reviewer agent to review "<packetPath>"`
+- Give the user the one-liner printed by `sde pack` to paste into a **brand-new chat**:
+  - Copilot: `Use the sde-reviewer agent to review "<packetPath>"`
+  - Claude Code / OpenCode: `@sde-reviewer review "<packetPath>"`
 - Do **not** self-review your own code in the same chat when a fresh review is requested.
 - When a real recurring mistake is found, suggest:
   `sde learn "<short rule>" --tags <stack>`

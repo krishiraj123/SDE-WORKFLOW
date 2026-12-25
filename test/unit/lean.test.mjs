@@ -338,24 +338,78 @@ describe("Lean Kit: full daily workflow (init -> start -> note -> check -> pack 
   });
 });
 
-describe("Lean Kit: Copilot assets", () => {
-  it("SKILL.md and sde-reviewer.agent.md have valid frontmatter, tight line counts, and read-only tools", () => {
-    for (const [rel, maxLines] of [
-      ["assets/lean/SKILL.md", 80],
-      ["assets/lean/sde-reviewer.agent.md", 60],
-    ]) {
+describe("Lean Kit: Copilot, Claude Code, and OpenCode assets + sde setup", () => {
+  it("all host assets have valid frontmatter, tight line counts, and read-only permissions", () => {
+    const checks = [
+      ["assets/lean/SKILL.md", 80, "skill"],
+      ["assets/lean/copilot/sde-reviewer.agent.md", 60, "copilot"],
+      ["assets/lean/claude/sde-reviewer.md", 60, "claude"],
+      ["assets/lean/opencode/sde-reviewer.md", 60, "opencode"],
+    ];
+    for (const [rel, maxLines, host] of checks) {
       const raw = readFileSync(join(ROOT, rel), "utf8").replaceAll("\r\n", "\n");
-      assert.ok(raw.startsWith("---\n"));
+      assert.ok(raw.startsWith("---\n"), `${rel} missing frontmatter start`);
       const end = raw.indexOf("\n---\n", 4);
-      assert.ok(end > 0);
+      assert.ok(end > 0, `${rel} missing frontmatter end`);
       const meta = parseYaml(raw.slice(4, end));
-      assert.ok(meta.name);
-      assert.ok(meta.description);
+      assert.ok(meta.description, `${rel} missing description`);
       const bodyLines = raw.slice(end + 5).trimEnd().split("\n").length;
       assert.ok(bodyLines <= maxLines, `${rel} has ${bodyLines} lines (limit ${maxLines})`);
-      if (rel.includes("sde-reviewer")) {
+
+      if (host === "skill") {
+        assert.equal(meta.name, "sde");
+      } else if (host === "copilot") {
+        assert.equal(meta.name, "sde-reviewer");
         assert.deepEqual(meta.tools, ["read", "search"]);
+      } else if (host === "claude") {
+        assert.equal(meta.name, "sde-reviewer");
+        assert.equal(meta.tools, "Read, Grep, Glob");
+      } else if (host === "opencode") {
+        assert.equal(meta.mode, "subagent");
+        assert.ok(Array.isArray(meta.permissions));
+        assert.ok(
+          meta.permissions.some((p) => p.action === "edit" && p.effect === "deny")
+        );
+        assert.ok(
+          meta.permissions.some((p) => p.action === "shell" && p.effect === "deny")
+        );
       }
+    }
+  });
+
+  it("sde setup supports --dry-run, installs all 3 hosts cleanly, and rejects unknown hosts", () => {
+    const fakeHome = makeTempDir("sde setup home ");
+    try {
+      const bad = runSde(["setup", "--tools", "bogus"], {
+        cwd: ROOT,
+        stateHome: fakeHome,
+        extraEnv: { SDE_USER_HOME: fakeHome },
+      });
+      assert.equal(bad.status, 4);
+
+      const dry = runSde(["setup", "--dry-run"], {
+        cwd: ROOT,
+        stateHome: fakeHome,
+        extraEnv: { SDE_USER_HOME: fakeHome },
+      });
+      assert.equal(dry.status, 0, dry.stderr);
+      assert.equal(existsSync(join(fakeHome, ".claude", "agents", "sde-reviewer.md")), false);
+
+      const real = runSde(["setup", "--tools", "copilot,claude,opencode"], {
+        cwd: ROOT,
+        stateHome: fakeHome,
+        extraEnv: { SDE_USER_HOME: fakeHome },
+      });
+      assert.equal(real.status, 0, real.stderr);
+      assert.equal(existsSync(join(fakeHome, ".agents", "skills", "sde", "SKILL.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".copilot", "agents", "sde-reviewer.agent.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".claude", "skills", "sde", "SKILL.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".claude", "agents", "sde-reviewer.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".config", "opencode", "skills", "sde", "SKILL.md")), true);
+      assert.equal(existsSync(join(fakeHome, ".config", "opencode", "agents", "sde-reviewer.md")), true);
+      assert.match(real.stdout, /duplicate 'sde' skills/);
+    } finally {
+      rmSync(fakeHome, { recursive: true, force: true });
     }
   });
 });

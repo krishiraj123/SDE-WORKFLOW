@@ -1,5 +1,28 @@
+import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { createInterface } from "node:readline/promises";
-import { resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = resolve(HERE, "..", "..");
+const HOST_TARGETS = Object.freeze({
+  copilot: {
+    skill: [".agents", "skills", "sde", "SKILL.md"],
+    agentSrc: ["assets", "lean", "copilot", "sde-reviewer.agent.md"],
+    agentDest: [".copilot", "agents", "sde-reviewer.agent.md"],
+  },
+  claude: {
+    skill: [".claude", "skills", "sde", "SKILL.md"],
+    agentSrc: ["assets", "lean", "claude", "sde-reviewer.md"],
+    agentDest: [".claude", "agents", "sde-reviewer.md"],
+  },
+  opencode: {
+    skill: [".config", "opencode", "skills", "sde", "SKILL.md"],
+    agentSrc: ["assets", "lean", "opencode", "sde-reviewer.md"],
+    agentDest: [".config", "opencode", "agents", "sde-reviewer.md"],
+  },
+});
 import {
   createTempSnapshot,
   getRepoIdentity,
@@ -35,7 +58,7 @@ function parseArgs(args) {
     }
     if (arg.startsWith("--")) {
       const key = arg.slice(2);
-      if (["yes", "json", "skip-tests", "skip-build", "force"].includes(key)) {
+      if (["yes", "json", "skip-tests", "skip-build", "force", "dry-run"].includes(key)) {
         flags[key] = true;
       } else {
         const next = args[i + 1];
@@ -236,7 +259,57 @@ export async function runPackCommand(args = []) {
       process.stdout.write("  (Note: diff was truncated to stay within token cap.)\n");
     }
     process.stdout.write("\nPaste into a brand-new chat:\n");
-    process.stdout.write(`  Use the sde-reviewer agent to review "${res.packetPath}"\n`);
+    process.stdout.write(`  Copilot:     Use the sde-reviewer agent to review "${res.packetPath}"\n`);
+    process.stdout.write(`  Claude Code: @sde-reviewer review "${res.packetPath}"\n`);
+    process.stdout.write(`  OpenCode:    @sde-reviewer review "${res.packetPath}"\n`);
+  }
+  return 0;
+}
+
+export async function runSetupCommand(args = []) {
+  const { flags } = parseArgs(args);
+  const requested = flags.tools ? splitCsv(flags.tools).map((t) => t.toLowerCase()) : Object.keys(HOST_TARGETS);
+  const unknown = requested.filter((t) => !Object.prototype.hasOwnProperty.call(HOST_TARGETS, t));
+  if (unknown.length > 0) {
+    process.stderr.write(
+      `Unknown host(s): ${unknown.join(", ")}. Supported: ${Object.keys(HOST_TARGETS).join(", ")}.\n`
+    );
+    return 4;
+  }
+
+  const userHome = process.env.SDE_USER_HOME || homedir();
+  const skillSrc = join(REPO_ROOT, "assets", "lean", "SKILL.md");
+  if (!existsSync(skillSrc)) {
+    process.stderr.write(`Missing skill asset at ${skillSrc}.\n`);
+    return 3;
+  }
+
+  const ops = [];
+  for (const host of requested) {
+    const target = HOST_TARGETS[host];
+    const agentSrc = join(REPO_ROOT, ...target.agentSrc);
+    if (!existsSync(agentSrc)) {
+      process.stderr.write(`Missing agent asset for ${host} at ${agentSrc}.\n`);
+      return 3;
+    }
+    ops.push({ host, kind: "skill", src: skillSrc, dest: join(userHome, ...target.skill) });
+    ops.push({ host, kind: "agent", src: agentSrc, dest: join(userHome, ...target.agentDest) });
+  }
+
+  const dryRun = Boolean(flags["dry-run"]);
+  for (const op of ops) {
+    if (dryRun) {
+      process.stdout.write(`[dry-run] ${op.host} ${op.kind}: ${op.dest}\n`);
+    } else {
+      mkdirSync(dirname(op.dest), { recursive: true });
+      copyFileSync(op.src, op.dest);
+      process.stdout.write(`Installed ${op.host} ${op.kind}: ${op.dest}\n`);
+    }
+  }
+  if (!dryRun && requested.includes("opencode") && (requested.includes("copilot") || requested.includes("claude"))) {
+    process.stdout.write(
+      "Note: OpenCode also checks ~/.agents/skills and ~/.claude/skills as fallbacks; if you see duplicate 'sde' skills, remove ~/.config/opencode/skills/sde/SKILL.md.\n"
+    );
   }
   return 0;
 }

@@ -4,9 +4,16 @@ A simple, low-token, loop-safe workflow for daily SDE tickets. All state lives o
 
 ## One-Time Setup
 
-1. Install the two Copilot files (copy them once):
-   - `assets/lean/SKILL.md` → `~/.agents/skills/sde/SKILL.md`
-   - `assets/lean/sde-reviewer.agent.md` → `~/.copilot/agents/sde-reviewer.agent.md`
+1. Install the skill + read-only reviewer for **Copilot, Claude Code, and OpenCode** (pick any subset with `--tools`):
+   ```powershell
+   node "<path-to-sde-workflow>\bin\sde.mjs" setup --dry-run
+   node "<path-to-sde-workflow>\bin\sde.mjs" setup --tools copilot,claude,opencode
+   ```
+   | Host | Skill | Reviewer Agent (read-only) |
+   | --- | --- | --- |
+   | Copilot | `~/.agents/skills/sde/SKILL.md` | `~/.copilot/agents/sde-reviewer.agent.md` |
+   | Claude Code | `~/.claude/skills/sde/SKILL.md` | `~/.claude/agents/sde-reviewer.md` |
+   | OpenCode | `~/.config/opencode/skills/sde/SKILL.md` | `~/.config/opencode/agents/sde-reviewer.md` |
 2. Enable long paths on Windows (recommended for .NET/Angular repos):
    ```powershell
    git config --global core.longpaths true

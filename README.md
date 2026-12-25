@@ -1,6 +1,6 @@
 # sde-workflow (Lean Daily Kit)
 
-A lightweight, zero-runtime-dependency CLI and Copilot setup that keeps daily AI-assisted coding **simple, low-token, and loop-free**.
+A lightweight, zero-runtime-dependency CLI and multi-host skill/reviewer setup (**GitHub Copilot, Claude Code, and OpenCode**) that keeps daily AI-assisted coding **simple, low-token, and loop-free**.
 
 - **Breaks every ticket into 4 short phases:** Plan → Edit → Deterministic Check → Fresh-Chat Review.
 - **Stops runaway AI loops:** `sde check` caps failed attempts (default `2`) and halts immediately if the exact same broken state repeats.
@@ -61,23 +61,29 @@ Verify with:
 sde --help
 ```
 
-### 3. Install the 2 Copilot files
+### 3. Install the skill + read-only reviewer (Copilot, Claude Code & OpenCode)
 
-Copy these two files into your user profile (replace `<sde-workflow>` with the path to this repo):
+Run `sde setup` once to install the shared `SKILL.md` and each host's native read-only `sde-reviewer` agent (preview first with `--dry-run`):
 
-| Source | Destination | Purpose |
-| --- | --- | --- |
-| `assets/lean/SKILL.md` | `~/.agents/skills/sde/SKILL.md` | Enforces the 4-phase rhythm and max-2-fix-tries rule |
-| `assets/lean/sde-reviewer.agent.md` | `~/.copilot/agents/sde-reviewer.agent.md` | Read-only (`["read", "search"]`) fresh-context reviewer |
-
-PowerShell copy commands:
 ```powershell
-New-Item -ItemType Directory -Force "$HOME\.agents\skills\sde", "$HOME\.copilot\agents" | Out-Null
-Copy-Item "assets\lean\SKILL.md" "$HOME\.agents\skills\sde\SKILL.md" -Force
-Copy-Item "assets\lean\sde-reviewer.agent.md" "$HOME\.copilot\agents\sde-reviewer.agent.md" -Force
+# Preview all three hosts
+sde setup --dry-run
+
+# Install all three (or pass a subset, e.g. --tools claude,opencode)
+sde setup --tools copilot,claude,opencode
 ```
 
-*(For other hosts, copy the same two prompts into that host's equivalent skill/agent directory and keep the reviewer read-only.)*
+What gets copied (nothing is modified inside your coding repos):
+
+| Host | Source | Skill Destination | Reviewer Destination (read-only) |
+| --- | --- | --- | --- |
+| **GitHub Copilot** | `assets/lean/copilot/sde-reviewer.agent.md` | `~/.agents/skills/sde/SKILL.md` | `~/.copilot/agents/sde-reviewer.agent.md` (`tools: ["read", "search"]`) |
+| **Claude Code** | `assets/lean/claude/sde-reviewer.md` | `~/.claude/skills/sde/SKILL.md` | `~/.claude/agents/sde-reviewer.md` (`tools: Read, Grep, Glob`) |
+| **OpenCode** | `assets/lean/opencode/sde-reviewer.md` | `~/.config/opencode/skills/sde/SKILL.md` | `~/.config/opencode/agents/sde-reviewer.md` (`mode: subagent`, denies `edit` & `shell`) |
+
+> **Notes:**
+> - OpenCode also checks `~/.agents/skills/` and `~/.claude/skills/` as compatibility fallbacks. If you install multiple hosts and see a duplicate `sde` skill in OpenCode, delete `~/.config/opencode/skills/sde/SKILL.md`.
+> - The OpenCode reviewer uses the **OpenCode v2 `permissions:` list syntax**. If you are still on OpenCode v1, replace `permissions:` with `tools: { write: false, edit: false, bash: false }`.
 
 ---
 
@@ -177,7 +183,9 @@ This builds one self-contained, redacted `review-packet.md` (capped at `reviewMa
 
 Then open a **brand-new chat** and paste the exact 1-liner printed by `sde pack`:
 ```text
-Use the sde-reviewer agent to review "<path-to-review-packet.md>"
+Copilot:     Use the sde-reviewer agent to review "<path-to-review-packet.md>"
+Claude Code: @sde-reviewer review "<path-to-review-packet.md>"
+OpenCode:    @sde-reviewer review "<path-to-review-packet.md>"
 ```
 You get back concise bullets (`HIGH|MED|LOW path:line | trigger | fix`) or `LGTM — no blocking issues found.` Skim, fix anything real, and commit.
 
@@ -206,6 +214,7 @@ sde lessons --rm L-001
 
 | Command | Description |
 | --- | --- |
+| `sde setup [--tools copilot,claude,opencode] [--dry-run]` | Install `SKILL.md` + read-only `sde-reviewer` for Copilot, Claude Code, and/or OpenCode |
 | `sde init [--yes] [--force] [--repo <dir>]` | Detect stack/commands and save `config.json` outside the repo |
 | `sde start "<goal>" [--files a,b]` | Take safe snapshot, save planned files/globs, start fresh `dev-log.jsonl` |
 | `sde note "<decision>"` | Append a 1-line redacted decision to `dev-log.jsonl` |
@@ -259,7 +268,7 @@ bin/sde.mjs                   CLI entrypoint (Node >= 22)
 src/core/                     Zero-dep core: exec, git, state, redact, digest, schema, config, metrics
 src/lean/                     Lean Daily Kit: config, lessons, devlog, check, pack
 src/commands/                 CLI handlers (lean.mjs, stats.mjs)
-assets/lean/                  SKILL.md and sde-reviewer.agent.md
+assets/lean/                  SKILL.md + copilot/ claude/ opencode/ read-only reviewers
 docs/LEAN-GUIDE.md            1-page quick reference
 docs/implementation-plan.md   Archived full enterprise v2 roadmap (optional future reference)
 test/unit/                    m0, m1, and lean test suites (node:test)
