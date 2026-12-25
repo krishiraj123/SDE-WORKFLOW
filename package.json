@@ -15,7 +15,8 @@
     "validate:strict": "node scripts/validate.mjs --strict-assets",
     "test:m0": "node --test test/unit/m0.test.mjs",
     "test:m1": "node --test test/unit/m1.test.mjs",
-    "test": "npm run test:m0 && npm run test:m1"
+    "test:lean": "node --test test/unit/lean.test.mjs",
+    "test": "npm run test:m0 && npm run test:m1 && npm run test:lean"
   },
   "devDependencies": {
     "smol-toml": "1.9.1",

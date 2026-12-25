@@ -12,30 +12,16 @@ const EXIT = Object.freeze({
 });
 
 const IMPLEMENTED_COMMANDS = new Map([
+  ["init", () => import("../src/commands/lean.mjs").then((m) => m.runInitCommand)],
+  ["start", () => import("../src/commands/lean.mjs").then((m) => m.runStartCommand)],
+  ["note", () => import("../src/commands/lean.mjs").then((m) => m.runNoteCommand)],
+  ["check", () => import("../src/commands/lean.mjs").then((m) => m.runCheckCommand)],
+  ["undo", () => import("../src/commands/lean.mjs").then((m) => m.runUndoCommand)],
+  ["pack", () => import("../src/commands/lean.mjs").then((m) => m.runPackCommand)],
+  ["learn", () => import("../src/commands/lean.mjs").then((m) => m.runLearnCommand)],
+  ["lessons", () => import("../src/commands/lean.mjs").then((m) => m.runLessonsCommand)],
+  ["log", () => import("../src/commands/lean.mjs").then((m) => m.runLogCommand)],
   ["stats", () => import("../src/commands/stats.mjs").then((m) => m.runStatsCommand)],
-]);
-
-const PLANNED_COMMANDS = new Map([
-  ["check", "M2"],
-  ["doctor", "M2"],
-  ["init", "M2"],
-  ["report", "M3"],
-  ["waive", "M3"],
-  ["learn", "M3"],
-  ["lessons", "M3"],
-  ["task", "M4"],
-  ["approve", "M4"],
-  ["decide", "M4"],
-  ["resolve", "M4"],
-  ["next", "M4"],
-  ["submit", "M4"],
-  ["review", "M4"],
-  ["install", "M5"],
-  ["update", "M5"],
-  ["uninstall", "M5"],
-  ["run", "M5"],
-  ["hook", "M5"],
-  ["eval", "M6"],
 ]);
 
 function checkNodeVersion() {
@@ -58,23 +44,23 @@ function readPackageVersion() {
 
 function printHelp(version) {
   const lines = [
-    `sde-workflow v${version}`,
+    `sde-workflow v${version} (Lean Daily Kit)`,
     "",
     "Usage: sde <command> [options]",
     "",
-    "Available now (M0-M1):",
-    "  --help, -h         Show this help",
-    "  --version, -v      Show version",
-    "  stats              Show token, call, rollback, and escape metrics",
+    "Daily commands:",
+    "  init [--yes] [--force]                Detect repo config and save config.json",
+    '  start "<goal>" [--files a,b]          Snapshot repo & start ticket dev log',
+    '  note "<decision>"                     Log a key decision for fresh-chat review',
+    "  check [--files a,b] [--skip-tests]    Secrets, scope/EOL guard, lint/build/test + digest",
+    "  pack [--max-tokens N]                 Build compact review-packet.md for a new chat",
+    "  undo                                  Roll back to sde start snapshot (keeps index safe)",
+    '  learn "<rule>" [--tags a,b]           Save a recurring mistake to lessons.json',
+    "  lessons [--rm L-001]                  List or remove saved lessons",
+    "  log [--tail N]                        View compact ticket dev log",
+    "  stats [--json]                        Show recorded metrics (if any)",
     "",
-    "Planned commands by milestone:",
-    "  M2: check, doctor, init",
-    "  M3: report, waive, learn, lessons",
-    "  M4: task, approve, decide, resolve, next, submit, review",
-    "  M5: install, update, uninstall, run, hook",
-    "  M6: eval",
-    "",
-    "Exit codes: 0 green, 1 blocked, 2 needs-human, 3 engine/tool error, 4 usage error.",
+    "Exit codes: 0 ok/green, 1 blocked/failed, 2 STOP/needs-human, 3 error, 4 usage.",
   ];
   process.stdout.write(`${lines.join("\n")}\n`);
 }
@@ -101,14 +87,6 @@ async function main(argv) {
   if (loader) {
     const handler = await loader();
     return handler(rest);
-  }
-
-  const milestone = PLANNED_COMMANDS.get(first);
-  if (milestone) {
-    process.stderr.write(
-      `Command "${first}" is not implemented yet (scheduled for ${milestone}).\n`
-    );
-    return EXIT.ERROR;
   }
 
   process.stderr.write(

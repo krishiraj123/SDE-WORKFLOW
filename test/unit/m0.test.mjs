@@ -181,18 +181,16 @@ describe("M0: profile & role-result validation", () => {
 });
 
 describe("M0: CLI and validator script", () => {
-  it("bin/sde.mjs handles help, version, planned commands, and unknown commands", () => {
+  it("bin/sde.mjs handles help, version, and unknown commands", () => {
     const help = runNode(BIN, ["--help"]);
     assert.equal(help.status, 0);
     assert.match(help.stdout, /sde-workflow/);
+    assert.match(help.stdout, /pack/);
+    assert.match(help.stdout, /learn/);
 
     const ver = runNode(BIN, ["--version"]);
     assert.equal(ver.status, 0);
     assert.equal(ver.stdout.trim(), loadJson("package.json").version);
-
-    const planned = runNode(BIN, ["check"]);
-    assert.equal(planned.status, 3);
-    assert.match(planned.stderr, /M2/);
 
     const unknown = runNode(BIN, ["does-not-exist"]);
     assert.equal(unknown.status, 4);

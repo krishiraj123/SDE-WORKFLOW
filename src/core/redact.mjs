@@ -67,6 +67,47 @@ function escapeRegExp(literal) {
   return literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+export function findSecretHitsInAddedLines(unifiedPatch, { extraSecrets = [] } = {}) {
+  const hits = [];
+  let currentFile = "unknown";
+  let currentLine = 0;
+
+  for (const rawLine of String(unifiedPatch ?? "").replace(/\r\n/g, "\n").split("\n")) {
+    if (rawLine.startsWith("+++ b/")) {
+      currentFile = rawLine.slice(6);
+      continue;
+    }
+    if (rawLine.startsWith("+++ /dev/null")) {
+      currentFile = "/dev/null";
+      continue;
+    }
+    const hunkMatch = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(rawLine);
+    if (hunkMatch) {
+      currentLine = Number.parseInt(hunkMatch[1], 10);
+      continue;
+    }
+    if (rawLine.startsWith("+") && !rawLine.startsWith("+++")) {
+      const content = rawLine.slice(1);
+      for (const secret of extraSecrets) {
+        if (typeof secret === "string" && secret.length >= 8 && content.includes(secret)) {
+          hits.push({ file: currentFile, line: currentLine, rule: "configured-secret" });
+        }
+      }
+      for (const rule of SECRET_RULES) {
+        if (rule.name === "email") continue; // PII email is redacted in artifacts, not a leaked credential
+        const checkRe = new RegExp(rule.regex.source, rule.regex.flags.replace("g", ""));
+        if (checkRe.test(content)) {
+          hits.push({ file: currentFile, line: currentLine, rule: rule.name });
+        }
+      }
+      currentLine += 1;
+    } else if (rawLine.startsWith(" ")) {
+      currentLine += 1;
+    }
+  }
+  return hits;
+}
+
 export function normalizeAnchor(anchor) {
   return String(anchor ?? "")
     .replace(/\r\n/g, "\n")

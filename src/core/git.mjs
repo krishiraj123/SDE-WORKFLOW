@@ -1,8 +1,11 @@
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { runCommand } from "./exec.mjs";
 import { computeRepoId, computeWorktreeId } from "./state.mjs";
+
+export const EMPTY_TREE_HASH = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 const SAFE_GIT_FLAGS = [
   "-c",
@@ -65,6 +68,22 @@ export async function getRepoIdentity(cwd) {
 export async function hasHeadCommit(worktreeRoot) {
   const res = await runGit(worktreeRoot, ["rev-parse", "--verify", "HEAD"]);
   return res.code === 0;
+}
+
+export async function getHeadTreeHash(worktreeRoot) {
+  const res = await runGit(worktreeRoot, ["rev-parse", "--verify", "HEAD^{tree}"]);
+  if (res.code === 0) return res.stdout.trim();
+  return EMPTY_TREE_HASH;
+}
+
+export function readBlobAtTree(worktreeRoot, treeHash, relPosixPath) {
+  const res = spawnSync(
+    "git",
+    [...SAFE_GIT_FLAGS, "cat-file", "-p", `${treeHash}:${relPosixPath}`],
+    { cwd: worktreeRoot, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
+  );
+  if (res.status !== 0 || res.error) return null;
+  return res.stdout;
 }
 
 export async function createTempSnapshot(worktreeRoot, { respectIgnore = true } = {}) {
