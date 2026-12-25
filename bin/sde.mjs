@@ -11,8 +11,11 @@ const EXIT = Object.freeze({
   USAGE: 4,
 });
 
+const IMPLEMENTED_COMMANDS = new Map([
+  ["stats", () => import("../src/commands/stats.mjs").then((m) => m.runStatsCommand)],
+]);
+
 const PLANNED_COMMANDS = new Map([
-  ["stats", "M1"],
   ["check", "M2"],
   ["doctor", "M2"],
   ["init", "M2"],
@@ -59,12 +62,12 @@ function printHelp(version) {
     "",
     "Usage: sde <command> [options]",
     "",
-    "Available now (M0):",
+    "Available now (M0-M1):",
     "  --help, -h         Show this help",
     "  --version, -v      Show version",
+    "  stats              Show token, call, rollback, and escape metrics",
     "",
     "Planned commands by milestone:",
-    "  M1: stats",
     "  M2: check, doctor, init",
     "  M3: report, waive, learn, lessons",
     "  M4: task, approve, decide, resolve, next, submit, review",
@@ -76,13 +79,13 @@ function printHelp(version) {
   process.stdout.write(`${lines.join("\n")}\n`);
 }
 
-function main(argv) {
+async function main(argv) {
   if (!checkNodeVersion()) {
     return EXIT.ERROR;
   }
 
   const version = readPackageVersion();
-  const [first] = argv;
+  const [first, ...rest] = argv;
 
   if (!first || first === "--help" || first === "-h" || first === "help") {
     printHelp(version);
@@ -92,6 +95,12 @@ function main(argv) {
   if (first === "--version" || first === "-v" || first === "version") {
     process.stdout.write(`${version}\n`);
     return EXIT.OK;
+  }
+
+  const loader = IMPLEMENTED_COMMANDS.get(first);
+  if (loader) {
+    const handler = await loader();
+    return handler(rest);
   }
 
   const milestone = PLANNED_COMMANDS.get(first);
@@ -108,10 +117,12 @@ function main(argv) {
   return EXIT.USAGE;
 }
 
-try {
-  process.exitCode = main(process.argv.slice(2));
-} catch (err) {
-  const message = err instanceof Error ? err.message : String(err);
-  process.stderr.write(`sde error: ${message}\n`);
-  process.exitCode = EXIT.ERROR;
-}
+main(process.argv.slice(2))
+  .then((code) => {
+    process.exitCode = code;
+  })
+  .catch((err) => {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`sde error: ${message}\n`);
+    process.exitCode = EXIT.ERROR;
+  });
