@@ -1,0 +1,23 @@
+{
+  "name": "sde-workflow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Phased, engine-owned day-to-day coding workflow with deterministic gates, bounded review loops, and multi-host adapters.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "sde": "./bin/sde.mjs"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "validate:strict": "node scripts/validate.mjs --strict-assets",
+    "test:m0": "node --test test/unit/m0.test.mjs",
+    "test": "npm run test:m0"
+  },
+  "devDependencies": {
+    "smol-toml": "1.9.1",
+    "yaml": "2.9.1"
+  }
+}

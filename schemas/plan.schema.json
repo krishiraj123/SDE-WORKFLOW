@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sde-workflow/plan.schema.json",
+  "title": "Task Plan",
+  "description": "Machine-readable scope and risk plan produced by planner and enforced by Gate 2.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "goal",
+    "scopeFiles",
+    "newFiles",
+    "allowedTestProjects",
+    "newPublicSymbols",
+    "outOfScope",
+    "risks"
+  ],
+  "properties": {
+    "goal": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "scopeFiles": {
+      "type": "array",
+      "items": { "type": "string", "format": "repo-path" }
+    },
+    "newFiles": {
+      "type": "array",
+      "items": { "type": "string", "format": "repo-path" }
+    },
+    "allowedTestProjects": {
+      "type": "array",
+      "items": { "type": "string", "format": "repo-path" }
+    },
+    "newPublicSymbols": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "riskTierOverride": { "type": ["integer", "null"], "minimum": 0, "maximum": 2 },
+    "outOfScope": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "risks": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "testWaiverReason": { "type": ["string", "null"] }
+  }
+}

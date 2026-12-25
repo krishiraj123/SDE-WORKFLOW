@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sde-workflow/task.schema.json",
+  "title": "Task State",
+  "description": "Engine-owned task.json state record.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "taskId",
+    "repoId",
+    "worktreeId",
+    "mode",
+    "state",
+    "round",
+    "riskTier",
+    "startTreeHash",
+    "seenTreeHashes",
+    "fixedFingerprints",
+    "callCount",
+    "callBudget",
+    "stepStatus",
+    "startedAt",
+    "updatedAt",
+    "pauseAfter",
+    "approvedScope",
+    "waiverIds"
+  ],
+  "properties": {
+    "version": { "const": 1 },
+    "taskId": { "type": "string", "minLength": 1, "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" },
+    "repoId": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "worktreeId": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "mode": { "type": "string", "enum": ["check", "quick", "standard", "review"] },
+    "state": {
+      "type": "string",
+      "enum": [
+        "intake",
+        "planning",
+        "awaiting-approval",
+        "recon",
+        "test-authoring",
+        "implementing",
+        "awaiting-scope",
+        "gates",
+        "mutation",
+        "review",
+        "reconcile",
+        "triage",
+        "decide-next",
+        "code-fixing",
+        "test-fixing",
+        "needs-human",
+        "done",
+        "blocked",
+        "escalated",
+        "aborted"
+      ]
+    },
+    "round": { "type": "integer", "minimum": 0 },
+    "fixRound": { "type": "integer", "minimum": 0 },
+    "testAuthoringRetries": { "type": "integer", "minimum": 0 },
+    "riskTier": { "type": "integer", "minimum": 0, "maximum": 2 },
+    "startTreeHash": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" },
+    "preStepTreeHash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40,64}$" },
+    "seenTreeHashes": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[0-9a-f]{40,64}$" }
+    },
+    "fixedFingerprints": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+    },
+    "callCount": { "type": "integer", "minimum": 0 },
+    "callBudget": { "type": "integer", "minimum": 0 },
+    "chunkCount": { "type": "integer", "minimum": 1 },
+    "stepId": { "type": ["string", "null"] },
+    "stepStatus": { "type": "string", "enum": ["idle", "running", "committed", "interrupted"] },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "lastScore": { "type": ["integer", "null"], "minimum": 0 },
+    "pauseAfter": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["planning", "test-authoring", "implementing", "gates", "mutation", "review", "triage"]
+      }
+    },
+    "approvedScope": {
+      "type": "array",
+      "items": { "type": "string", "format": "repo-path" }
+    },
+    "waiverIds": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "escalationReason": { "type": ["string", "null"] }
+  }
+}

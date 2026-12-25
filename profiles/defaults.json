@@ -1,0 +1,185 @@
+{
+  "$schema": "../schemas/profile.schema.json",
+  "name": "defaults",
+  "description": "Base safe defaults for sde-workflow. Never enables licensed-off tools or auto-formats legacy files.",
+  "mode": "standard",
+  "riskTierDefault": 1,
+  "stacks": [],
+  "pauseAfter": [],
+  "callBudget": {
+    "quick": 5,
+    "tier0": 4,
+    "tier1": 10,
+    "tier2": 16,
+    "perExtraChunk": 2,
+    "hardCap": 24,
+    "maxFixRounds": 3,
+    "maxAttemptsPerFinding": 2,
+    "maxTestAuthoringRetries": 2
+  },
+  "chunking": {
+    "splitAboveLines": 800,
+    "splitAboveFiles": 25,
+    "maxLinesPerChunk": 400,
+    "escalateAboveLines": 2000
+  },
+  "packetBudgets": {
+    "planner": 4000,
+    "tester": 6000,
+    "implementer": 8000,
+    "reviewer": 12000,
+    "triager": 5000,
+    "fixer": 5000,
+    "digestMaxTokens": 1500
+  },
+  "models": {},
+  "env": {
+    "buildAllowlist": [],
+    "hostCliAllowlist": []
+  },
+  "gates": {
+    "secrets": "required",
+    "scope": "required",
+    "lint": "required",
+    "build": "required",
+    "sast": "required",
+    "test": "required",
+    "mutation": "optional",
+    "deps": "off"
+  },
+  "build": {
+    "timeoutSec": 300,
+    "warningsAsErrors": false,
+    "injectAnalyzers": false,
+    "enableSonarAnalyzer": false,
+    "dotnet": {
+      "solution": null,
+      "configuration": "Debug",
+      "extraArgs": []
+    },
+    "node": {
+      "packageManager": "npm",
+      "typecheckArgs": ["run", "typecheck"],
+      "buildArgs": ["run", "build"]
+    }
+  },
+  "lint": {
+    "formatTouchedFiles": false,
+    "timeoutSec": 120,
+    "preferRepoNodeModules": true,
+    "eolWarnings": []
+  },
+  "sast": {
+    "timeoutSec": 180,
+    "extraRulePaths": [],
+    "codeqlEnabled": false,
+    "sonarqubeMcpEnabled": false
+  },
+  "test": {
+    "timeoutSec": 300,
+    "allowIntegrationTests": false,
+    "rerunFlakyOnce": true,
+    "allowedProjects": [],
+    "dotnetRunner": null,
+    "jsRunner": null,
+    "allowedConnStringPatterns": [
+      "localhost",
+      "127\\.0\\.0\\.1",
+      "::1",
+      "\\(localdb\\)",
+      ":memory:",
+      "UseDevelopmentStorage=true"
+    ]
+  },
+  "mutation": {
+    "enabled": false,
+    "timeoutSec": 300,
+    "targetGlobs": [],
+    "excludeGlobs": ["**/*.spec.ts", "**/*Tests.cs", "**/*.Designer.cs", "**/Migrations/**"]
+  },
+  "deps": {
+    "offlineOnly": true,
+    "timeoutSec": 180
+  },
+  "protectedPaths": [
+    ".editorconfig",
+    "Directory.Build.props",
+    "Directory.Build.targets",
+    "Directory.Packages.props",
+    "global.json",
+    "nuget.config",
+    "NuGet.Config",
+    "angular.json",
+    "tsconfig.json",
+    "tsconfig.*.json",
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".cursorrules",
+    ".github/**",
+    ".sde/**",
+    ".sde*"
+  ],
+  "riskPatterns": {
+    "tier0Paths": [
+      "**/*.md",
+      "**/*.txt",
+      "**/*.rst",
+      "docs/**",
+      "**/*.css",
+      "**/*.scss"
+    ],
+    "tier2Paths": [
+      "**/Auth/**",
+      "**/Authorization/**",
+      "**/Security/**",
+      "**/Identity/**",
+      "**/Tenant/**",
+      "**/Billing/**",
+      "**/Payments/**",
+      "**/Migrations/**",
+      "**/Crypto/**",
+      "**/*.sql",
+      "**/Contracts/**"
+    ],
+    "tier2ContentPatterns": [
+      "\\[Authorize",
+      "\\[AllowAnonymous",
+      "TenantId",
+      "SqlCommand",
+      "ExecuteSql",
+      "FromSql",
+      "CancellationToken",
+      "SemaphoreSlim",
+      "lock\\s*\\(",
+      "Interlocked\\."
+    ]
+  },
+  "lenses": {
+    "enabled": ["core"],
+    "matchers": {
+      "mssql": ["\\.sql$", "SqlCommand", "SqlConnection", "DbContext", "FromSql"],
+      "mongo": ["MongoClient", "IMongoCollection", "FilterDefinition", "mongodb"],
+      "redis": ["IDistributedCache", "StackExchange\\.Redis", "IConnectionMultiplexer", "redis"],
+      "kafka": ["Confluent\\.Kafka", "IProducer", "IConsumer", "Kafka"],
+      "bigquery": ["BigQueryClient", "bigquery", "Google\\.Cloud\\.BigQuery"]
+    }
+  },
+  "lessons": {
+    "maxEntries": 15,
+    "maxCharsPerEntry": 120,
+    "maxInjected": 8
+  },
+  "waivers": {
+    "defaultTtlDays": 14,
+    "maxTtlDays": 90
+  },
+  "hooks": {
+    "stopMaxBlocks": 1,
+    "timeoutMs": 3000
+  },
+  "warnings": []
+}

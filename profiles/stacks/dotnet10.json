@@ -1,0 +1,23 @@
+{
+  "$schema": "../../schemas/profile.schema.json",
+  "name": "stacks/dotnet10",
+  "description": ".NET 10 stack profile (supports .sln and .slnx, pre-staged analyzer DLLs opt-in, Stryker.NET 5.1+).",
+  "stacks": ["dotnet10"],
+  "build": {
+    "injectAnalyzers": false,
+    "enableSonarAnalyzer": false,
+    "dotnet": {
+      "configuration": "Debug",
+      "extraArgs": []
+    }
+  },
+  "test": {
+    "dotnetRunner": null
+  },
+  "lenses": {
+    "enabled": ["core", "dotnet10"],
+    "matchers": {
+      "dotnet10": ["\\.cs$", "\\.csproj$", "\\.slnx?$"]
+    }
+  }
+}

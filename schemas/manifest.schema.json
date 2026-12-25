@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sde-workflow/manifest.schema.json",
+  "title": "Installer Manifest",
+  "description": "Tracks every file and merged JSON key installed by sde install/update.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "engineVersion", "mode", "scope", "installedAt", "items"],
+  "properties": {
+    "version": { "const": 1 },
+    "engineVersion": { "type": "string", "minLength": 1 },
+    "mode": { "type": "string", "enum": ["local", "team"] },
+    "scope": { "type": "string", "enum": ["user", "repo"] },
+    "installedAt": { "type": "string", "format": "date-time" },
+    "previousEngineVersion": { "type": ["string", "null"] },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "targetPath", "sha256"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["file", "link", "json-entry", "git-hook", "exclude-entry"]
+          },
+          "host": { "type": ["string", "null"] },
+          "targetPath": { "type": "string", "minLength": 1 },
+          "sha256": { "type": ["string", "null"], "pattern": "^sha256:[0-9a-f]{64}$" },
+          "ownedJsonKeys": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "backupPath": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

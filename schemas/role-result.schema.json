@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "sde-workflow/role-result.schema.json",
+  "title": "Reviewer / Triager Role Result",
+  "description": "Root object contract compatible with claude --json-schema and codex --output-schema (never bare arrays or NONE).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "severity",
+          "file",
+          "line",
+          "anchor",
+          "trigger",
+          "fix",
+          "evidence"
+        ],
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "authorization",
+              "tenant",
+              "injection",
+              "secret",
+              "data-loss",
+              "contract",
+              "concurrency",
+              "null-boundary",
+              "resource-leak",
+              "error-handling",
+              "performance",
+              "test-gap",
+              "correctness",
+              "maintainability"
+            ]
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["critical", "high", "medium", "low"]
+          },
+          "file": { "type": "string", "format": "repo-path" },
+          "line": { "type": "integer", "minimum": 1 },
+          "anchor": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "trigger": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "fix": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "evidence": {
+            "type": "string",
+            "enum": ["test", "tool", "trace", "heuristic"]
+          }
+        }
+      }
+    }
+  }
+}

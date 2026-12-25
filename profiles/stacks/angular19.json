@@ -1,0 +1,25 @@
+{
+  "$schema": "../../schemas/profile.schema.json",
+  "name": "stacks/angular19",
+  "description": "Angular 19 + Kendo stack profile. Warns about EOL (2026-05-19) without upgrading during tasks.",
+  "stacks": ["angular19", "kendo"],
+  "lint": {
+    "preferRepoNodeModules": true,
+    "eolWarnings": [
+      "Angular 19 reached end-of-life on 2026-05-19. Plan a dedicated upgrade task; do not upgrade inside routine tasks."
+    ]
+  },
+  "env": {
+    "buildAllowlist": ["KENDO_UI_LICENSE"]
+  },
+  "lenses": {
+    "enabled": ["core", "angular19", "kendo"],
+    "matchers": {
+      "angular19": ["\\.component\\.ts$", "\\.component\\.html$", "\\.service\\.ts$", "@angular/"],
+      "kendo": ["@progress/kendo-", "<kendo-"]
+    }
+  },
+  "warnings": [
+    "Angular 19 left official support on 2026-05-19; doctor will report this advisory."
+  ]
+}
