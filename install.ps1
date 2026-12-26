@@ -372,6 +372,28 @@ function Test-IsReparsePoint {
     return (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
 }
 
+function Find-NestedReparsePoint {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
+    if (Test-IsReparsePoint -Path $Path) { return $Path }
+    $rootItem = Get-Item -LiteralPath $Path -Force
+    if (-not $rootItem.PSIsContainer) { return $null }
+    $queue = New-Object System.Collections.Generic.Queue[string]
+    $queue.Enqueue($Path)
+    while ($queue.Count -gt 0) {
+        $current = $queue.Dequeue()
+        foreach ($child in @(Get-ChildItem -LiteralPath $current -Force)) {
+            if (($child.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                return $child.FullName
+            }
+            if ($child.PSIsContainer) {
+                $queue.Enqueue($child.FullName)
+            }
+        }
+    }
+    return $null
+}
+
 function Get-CodexAgentFiles {
     param([string]$SrcSkillDir)
     $srcAgents = Join-Path $SrcSkillDir "agents"
@@ -525,12 +547,21 @@ if ($Uninstall) {
             }
 
             if (Test-Path -LiteralPath $targetPath) {
-                if (Test-IsReparsePoint -Path $targetPath) {
+                $linkedPath = Find-NestedReparsePoint -Path $targetPath
+                if ($linkedPath) {
                     $skippedUninstall = $true
-                    if ($DryRun) {
-                        Write-Host "   [DRY RUN] Would skip symlinked path (leaving link and target intact): $targetPath" -ForegroundColor Yellow
+                    if ($linkedPath -eq $targetPath) {
+                        if ($DryRun) {
+                            Write-Host "   [DRY RUN] Would skip symlinked path (leaving link and target intact): $targetPath" -ForegroundColor Yellow
+                        } else {
+                            Write-Host "   [SKIPPED] Leaving symlinked path untouched: $targetPath" -ForegroundColor Yellow
+                        }
                     } else {
-                        Write-Host "   [SKIPPED] Leaving symlinked path untouched: $targetPath" -ForegroundColor Yellow
+                        if ($DryRun) {
+                            Write-Host "   [DRY RUN] Would skip directory containing symlinked path (leaving links and targets intact): $targetPath (found: $linkedPath)" -ForegroundColor Yellow
+                        } else {
+                            Write-Host "   [SKIPPED] Leaving directory containing symlinked path untouched: $targetPath (found: $linkedPath)" -ForegroundColor Yellow
+                        }
                     }
                 } elseif ($DryRun) {
                     Write-Host "   [DRY RUN] Would remove: $targetPath" -ForegroundColor DarkGray

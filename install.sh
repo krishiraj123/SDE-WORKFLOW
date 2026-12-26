@@ -120,18 +120,25 @@ read_manifest_skills() {
 save_manifest_skills() {
   local target="$1"
   shift
-  local path skill
+  local path tmp_file skill
   path="$(manifest_path "$target")"
   mkdir -p "$MANIFEST_DIR"
-  {
+  tmp_file="$(mktemp "$MANIFEST_DIR/.installed-$target.XXXXXX")"
+  if ! {
     read_manifest_skills "$target"
     for skill in "$@"; do
       if is_valid_skill_name "$skill"; then
         printf '%s\n' "$skill"
       fi
     done
-  } | LC_ALL=C sort -u > "$path.tmp"
-  mv "$path.tmp" "$path"
+  } | LC_ALL=C sort -u > "$tmp_file"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+  if ! (chmod 644 "$tmp_file" && mv -f "$tmp_file" "$path"); then
+    rm -f "$tmp_file"
+    return 1
+  fi
 }
 
 remove_manifest() {
@@ -467,8 +474,7 @@ render_opencode_command() {
     return 1
   fi
 
-  chmod 644 "$tmp_file"
-  if ! mv -f "$tmp_file" "$dst_md"; then
+  if ! (chmod 644 "$tmp_file" && mv -f "$tmp_file" "$dst_md"); then
     rm -f "$tmp_file"
     return 1
   fi
@@ -484,8 +490,7 @@ write_lf_file_atomic() {
     rm -f "$tmp_file"
     return 1
   fi
-  chmod 644 "$tmp_file"
-  if ! mv -f "$tmp_file" "$dst_file"; then
+  if ! (chmod 644 "$tmp_file" && mv -f "$tmp_file" "$dst_file"); then
     rm -f "$tmp_file"
     return 1
   fi
@@ -501,8 +506,7 @@ copy_file_atomic() {
     rm -f "$tmp_file"
     return 1
   fi
-  chmod 644 "$tmp_file"
-  if ! mv -f "$tmp_file" "$dst_file"; then
+  if ! (chmod 644 "$tmp_file" && mv -f "$tmp_file" "$dst_file"); then
     rm -f "$tmp_file"
     return 1
   fi
@@ -517,6 +521,27 @@ list_codex_agent_files() {
     rel="${file#"$src_agents/"}"
     printf '%s\n' "$rel"
   done < <(find "$src_agents" -type f | LC_ALL=C sort)
+}
+
+find_nested_symlink() {
+  local target_path="$1"
+  local hit="" entry
+  if [[ -L "$target_path" ]]; then
+    printf '%s' "$target_path"
+    return 0
+  fi
+  if [[ -d "$target_path" ]]; then
+    while IFS= read -r entry; do
+      if [[ -z "$hit" && -n "$entry" ]]; then
+        hit="$entry"
+      fi
+    done < <(find -P "$target_path" -type l 2>/dev/null || true)
+    if [[ -n "$hit" ]]; then
+      printf '%s' "$hit"
+      return 0
+    fi
+  fi
+  return 1
 }
 
 find_symlink_in_rel_path() {
@@ -638,12 +663,20 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
       fi
 
       if [[ -e "$target_path" || -L "$target_path" ]]; then
-        if [[ -L "$target_path" ]]; then
+        if linked_path="$(find_nested_symlink "$target_path")"; then
           SKIPPED_UNINSTALL=1
-          if [[ "$DRY_RUN" -eq 1 ]]; then
-            printf '   [DRY RUN] Would skip symlinked path (leaving link and target intact): %s\n' "$target_path"
+          if [[ "$linked_path" == "$target_path" ]]; then
+            if [[ "$DRY_RUN" -eq 1 ]]; then
+              printf '   [DRY RUN] Would skip symlinked path (leaving link and target intact): %s\n' "$target_path"
+            else
+              printf '   [SKIPPED] Leaving symlinked path untouched: %s\n' "$target_path"
+            fi
           else
-            printf '   [SKIPPED] Leaving symlinked path untouched: %s\n' "$target_path"
+            if [[ "$DRY_RUN" -eq 1 ]]; then
+              printf '   [DRY RUN] Would skip directory containing symlinked path (leaving links and targets intact): %s (found: %s)\n' "$target_path" "$linked_path"
+            else
+              printf '   [SKIPPED] Leaving directory containing symlinked path untouched: %s (found: %s)\n' "$target_path" "$linked_path"
+            fi
           fi
         elif [[ "$DRY_RUN" -eq 1 ]]; then
           printf '   [DRY RUN] Would remove: %s\n' "$target_path"
