@@ -20,7 +20,6 @@ param(
     [switch]$All,
     [switch]$Uninstall,
     [switch]$DryRun,
-    [switch]$Yes,
     [string]$Repo = $(if ($env:SDE_WORKFLOW_REPO) { $env:SDE_WORKFLOW_REPO } else { "krishiraj123/SDE-WORKFLOW" }),
     [Alias("Ref")]
     [string]$Branch = $(if ($env:SDE_WORKFLOW_BRANCH) { $env:SDE_WORKFLOW_BRANCH } else { "main" })
@@ -373,45 +372,42 @@ function Test-IsReparsePoint {
     return (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
 }
 
-function Test-BinaryFile {
-    param([byte[]]$Bytes)
-    $limit = [Math]::Min($Bytes.Length, 8192)
-    for ($i = 0; $i -lt $limit; $i++) {
-        if ($Bytes[$i] -eq 0) { return $true }
+function Get-CodexAgentFiles {
+    param([string]$SrcSkillDir)
+    $srcAgents = Join-Path $SrcSkillDir "agents"
+    if (-not (Test-Path -LiteralPath $srcAgents -PathType Container)) {
+        return @()
     }
-    return $false
-}
-
-function Get-OptionalSubdirFiles {
-    param([string]$SrcSkillDir, [string[]]$AllowedSubdirs)
     $files = New-Object System.Collections.Generic.List[object]
-    foreach ($sub in $AllowedSubdirs) {
-        $srcSub = Join-Path $SrcSkillDir $sub
-        if (-not (Test-Path -LiteralPath $srcSub -PathType Container)) { continue }
-        Get-ChildItem -LiteralPath $srcSub -Recurse -File | Sort-Object FullName | ForEach-Object {
-            $rel = $_.FullName.Substring($srcSub.Length).TrimStart('\', '/')
-            $files.Add(@{
-                Subdir   = $sub
-                Relative = $rel
-                Source   = $_.FullName
-            })
-        }
+    Get-ChildItem -LiteralPath $srcAgents -Recurse -File | Sort-Object FullName | ForEach-Object {
+        $rel = $_.FullName.Substring($srcAgents.Length).TrimStart('\', '/')
+        $files.Add(@{
+            Relative = $rel
+            Source   = $_.FullName
+        })
     }
     return @($files.ToArray())
 }
 
-function Copy-OptionalSubdirs {
-    param([string]$SrcSkillDir, [string]$DstSkillDir, [string[]]$AllowedSubdirs)
-    foreach ($entry in (Get-OptionalSubdirFiles -SrcSkillDir $SrcSkillDir -AllowedSubdirs $AllowedSubdirs)) {
-        $outFile = Join-Path (Join-Path $DstSkillDir $entry.Subdir) $entry.Relative
-        Ensure-Directory -Path (Split-Path -Parent $outFile)
-        $bytes = [System.IO.File]::ReadAllBytes($entry.Source)
-        if (Test-BinaryFile -Bytes $bytes) {
-            [System.IO.File]::WriteAllBytes($outFile, $bytes)
-        } else {
-            $content = $Utf8NoBom.GetString($bytes) -replace "\r\n", "`n"
-            [System.IO.File]::WriteAllText($outFile, $content, $Utf8NoBom)
+function Find-ReparsePointInRelativePath {
+    param([string]$BaseDir, [string]$RelativePath)
+    $current = $BaseDir
+    foreach ($segment in ($RelativePath -split '[\\/]+')) {
+        if ([string]::IsNullOrEmpty($segment)) { continue }
+        $current = Join-Path $current $segment
+        if (Test-IsReparsePoint -Path $current) {
+            return $current
         }
+    }
+    return $null
+}
+
+function Copy-CodexAgentFiles {
+    param([string]$DstSkillDir, [object[]]$AgentFiles)
+    foreach ($entry in $AgentFiles) {
+        $outFile = Join-Path (Join-Path $DstSkillDir "agents") $entry.Relative
+        Ensure-Directory -Path (Split-Path -Parent $outFile)
+        [System.IO.File]::Copy($entry.Source, $outFile, $true)
     }
 }
 
@@ -500,11 +496,7 @@ if ($All) {
 } elseif ($Targets.Count -gt 0) {
     $SelectedTargets = @(Normalize-Targets -Raw $Targets)
 } else {
-    if ($Yes) {
-        $SelectedTargets = @($KnownTargets)
-    } else {
-        $SelectedTargets = @(Prompt-ForTargets -HomeDir $HomeDir)
-    }
+    $SelectedTargets = @(Prompt-ForTargets -HomeDir $HomeDir)
 }
 
 if ($SelectedTargets.Count -eq 0) {
@@ -517,6 +509,7 @@ if ($Uninstall) {
     Write-Host ($(if ($DryRun) { "[DRY RUN] Uninstalling" } else { "Uninstalling" }) + " SDE-WORKFLOW user-level skills/commands...") -ForegroundColor Cyan
 
     $checkedSkills = New-Object System.Collections.Generic.List[string]
+    $skippedUninstall = $false
     foreach ($target in $SelectedTargets) {
         $info = Get-TargetInfo -Target $target -HomeDir $HomeDir
         $skillsToRemove = @(Get-UninstallSkillNames -HomeDir $HomeDir -Target $target)
@@ -532,16 +525,15 @@ if ($Uninstall) {
             }
 
             if (Test-Path -LiteralPath $targetPath) {
-                if ($DryRun) {
-                    Write-Host "   [DRY RUN] Would remove: $targetPath" -ForegroundColor DarkGray
-                } elseif (Test-IsReparsePoint -Path $targetPath) {
-                    $item = Get-Item -LiteralPath $targetPath -Force
-                    if ($item.PSIsContainer) {
-                        [System.IO.Directory]::Delete($targetPath)
+                if (Test-IsReparsePoint -Path $targetPath) {
+                    $skippedUninstall = $true
+                    if ($DryRun) {
+                        Write-Host "   [DRY RUN] Would skip symlinked path (leaving link and target intact): $targetPath" -ForegroundColor Yellow
                     } else {
-                        [System.IO.File]::Delete($targetPath)
+                        Write-Host "   [SKIPPED] Leaving symlinked path untouched: $targetPath" -ForegroundColor Yellow
                     }
-                    Write-Host "   Removed link (target kept intact): $targetPath" -ForegroundColor Green
+                } elseif ($DryRun) {
+                    Write-Host "   [DRY RUN] Would remove: $targetPath" -ForegroundColor DarkGray
                 } else {
                     Remove-Item -LiteralPath $targetPath -Recurse -Force
                     Write-Host "   Removed: $targetPath" -ForegroundColor Green
@@ -561,6 +553,10 @@ if ($Uninstall) {
         }
     }
 
+    if ($skippedUninstall) {
+        Write-Host ""
+        Write-Host "One or more symlinked paths were left untouched. Remove the symlink manually if you want to remove it." -ForegroundColor Yellow
+    }
     Write-OverlapNotice -HomeDir $HomeDir -ActiveTargets $SelectedTargets -SkillNames @($checkedSkills.ToArray()) -IsUninstall
     Write-Host ""
     Write-Host "Done." -ForegroundColor Green
@@ -617,17 +613,13 @@ try {
                 }
             } else {
                 $dstSkillDir = Join-Path $info.BaseDir $skill
+                $dstSkillMd = Join-Path $dstSkillDir "SKILL.md"
                 $exists = Test-Path -LiteralPath $dstSkillDir
                 $verb = if ($exists) { "Would update" } else { "Would install" }
                 $action = if ($exists) { "Updated" } else { "Installed" }
-                $allowedSubs = if ($info.Kind -eq "codex-skill") {
-                    @("agents", "references", "scripts", "assets")
-                } elseif ($info.Kind -eq "antigravity-skill") {
-                    @("references", "scripts", "assets", "examples", "resources")
-                } else {
-                    @("references", "scripts", "assets")
-                }
-                $extraFiles = @(Get-OptionalSubdirFiles -SrcSkillDir $srcSkillDir -AllowedSubdirs $allowedSubs)
+                $agentFiles = @(if ($info.Kind -eq "codex-skill") {
+                    Get-CodexAgentFiles -SrcSkillDir $srcSkillDir
+                })
 
                 if (Test-IsReparsePoint -Path $dstSkillDir) {
                     Write-Host "   [SKIPPED] Refusing to overwrite symlinked directory: $dstSkillDir" -ForegroundColor Yellow
@@ -635,15 +627,40 @@ try {
                     continue
                 }
 
+                $linkedTarget = $null
+                if (Test-IsReparsePoint -Path $dstSkillMd) {
+                    $linkedTarget = $dstSkillMd
+                } elseif ($agentFiles.Count -gt 0) {
+                    $dstAgentsDir = Join-Path $dstSkillDir "agents"
+                    if (Test-IsReparsePoint -Path $dstAgentsDir) {
+                        $linkedTarget = $dstAgentsDir
+                    } else {
+                        foreach ($entry in $agentFiles) {
+                            $hit = Find-ReparsePointInRelativePath -BaseDir $dstAgentsDir -RelativePath $entry.Relative
+                            if ($hit) {
+                                $linkedTarget = $hit
+                                break
+                            }
+                        }
+                    }
+                }
+                if ($linkedTarget) {
+                    Write-Host "   [SKIPPED] Refusing to overwrite symlinked path: $linkedTarget" -ForegroundColor Yellow
+                    $SkippedAny = $true
+                    continue
+                }
+
                 if ($DryRun) {
-                    Write-Host "   [DRY RUN] ${verb}: $dstSkillDir\SKILL.md" -ForegroundColor DarkGray
-                    foreach ($entry in $extraFiles) {
-                        Write-Host "   [DRY RUN] ${verb}: $dstSkillDir\$($entry.Subdir)\$($entry.Relative)" -ForegroundColor DarkGray
+                    Write-Host "   [DRY RUN] ${verb}: $dstSkillMd" -ForegroundColor DarkGray
+                    foreach ($entry in $agentFiles) {
+                        Write-Host "   [DRY RUN] ${verb}: $dstSkillDir\agents\$($entry.Relative)" -ForegroundColor DarkGray
                     }
                 } else {
                     Ensure-Directory -Path $dstSkillDir
-                    [System.IO.File]::WriteAllText((Join-Path $dstSkillDir "SKILL.md"), $parsed.NormalizedSkillMd, $Utf8NoBom)
-                    Copy-OptionalSubdirs -SrcSkillDir $srcSkillDir -DstSkillDir $dstSkillDir -AllowedSubdirs $allowedSubs
+                    [System.IO.File]::WriteAllText($dstSkillMd, $parsed.NormalizedSkillMd, $Utf8NoBom)
+                    if ($agentFiles.Count -gt 0) {
+                        Copy-CodexAgentFiles -DstSkillDir $dstSkillDir -AgentFiles $agentFiles
+                    }
                     Write-Host "   ${action}: $dstSkillDir" -ForegroundColor Green
                     $installedForTarget.Add($skill)
                 }
@@ -658,7 +675,7 @@ try {
 
         $Summary.Add(@{
             Info   = $info
-            Skills = $SkillNames
+            Skills = @($installedForTarget.ToArray())
         })
     }
 
@@ -668,10 +685,15 @@ try {
     } else {
         Write-Host "Setup complete! Installed at user level (available across all projects, manual-only):" -ForegroundColor Green
         foreach ($entry in $Summary) {
-            $prefix = if ($entry.Info.Kind -eq "codex-skill") { "$" } else { "/" }
-            $hint = ($entry.Skills | ForEach-Object { "${prefix}$_" }) -join ", "
-            if ($entry.Info.Kind -eq "codex-skill") { $hint += " (or /skills)" }
-            Write-Host ("  - {0}: {1}" -f $entry.Info.Label, $hint)
+            $entrySkills = @($entry.Skills)
+            if ($entrySkills.Count -eq 0) {
+                Write-Host ("  - {0}: none installed (symlinked paths skipped)" -f $entry.Info.Label)
+            } else {
+                $prefix = if ($entry.Info.Kind -eq "codex-skill") { "$" } else { "/" }
+                $hint = ($entrySkills | ForEach-Object { "${prefix}$_" }) -join ", "
+                if ($entry.Info.Kind -eq "codex-skill") { $hint += " (or /skills)" }
+                Write-Host ("  - {0}: {1}" -f $entry.Info.Label, $hint)
+            }
         }
         if ($SkippedAny) {
             Write-Host ""

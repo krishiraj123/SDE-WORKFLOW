@@ -125,7 +125,7 @@ Installed skill names are tracked in `~/.config/sde-workflow/installed-<target>.
 SDE-WORKFLOW/
 ├── skills/
 │   ├── plan-feature/
-│   │   ├── SKILL.md               # Single source of truth (Claude, Copilot, Codex, & OpenCode template)
+│   │   ├── SKILL.md               # Single source of truth (Claude, Copilot, Codex, Antigravity, & OpenCode template)
 │   │   └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
 │   └── review-plan/
 │       ├── SKILL.md               # Single source of truth
@@ -133,5 +133,5 @@ SDE-WORKFLOW/
 ├── install.ps1                    # Windows PowerShell installer (local & remote)
 ├── install.sh                     # macOS/Linux Bash installer (local & remote)
 ├── setup.bat                      # Double-click Windows launcher
-└── .gitattributes                 # Line-ending rules (LF for .sh/.md/.yaml)
+└── .gitattributes                 # Line-ending rules (LF for .sh/.md/.yaml/.yml; CRLF for .bat/.ps1)
 ```

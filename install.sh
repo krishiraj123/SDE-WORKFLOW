@@ -10,7 +10,6 @@ RAW_TARGETS=()
 INSTALL_ALL=0
 UNINSTALL=0
 DRY_RUN=0
-ASSUME_YES=0
 TMP_DIR=""
 SKIPPED_ANY=0
 
@@ -30,7 +29,6 @@ Options:
   -a, --all                Select all supported editors
   -u, --uninstall          Remove installed SDE-WORKFLOW user-level commands/skills
   -n, --dry-run            Show what would change without modifying any files
-  -y, --yes                Non-interactive; selects all if no targets given
       --repo SLUG          GitHub repo slug (default: krishiraj123/SDE-WORKFLOW)
       --branch, --ref REF  Git branch, tag, or commit SHA for remote mode (default: main)
   -h, --help               Show this help message
@@ -62,10 +60,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     -n|--dry-run)
       DRY_RUN=1
-      shift
-      ;;
-    -y|--yes)
-      ASSUME_YES=1
       shift
       ;;
     --repo)
@@ -353,8 +347,11 @@ resolve_source_root() {
 render_opencode_command() {
   local src_md="$1"
   local dst_md="$2"
+  local dst_dir tmp_file
+  dst_dir="$(dirname "$dst_md")"
+  tmp_file="$(mktemp "$dst_dir/.sde-workflow.XXXXXX")"
 
-  awk '
+  if ! awk '
     function trim(s) {
       sub(/^[[:space:]]+/, "", s)
       sub(/[[:space:]]+$/, "", s)
@@ -377,14 +374,26 @@ render_opencode_command() {
       }
       return out
     }
+    function escape_double(s,    out, i, len, ch) {
+      out = ""
+      len = length(s)
+      for (i = 1; i <= len; i++) {
+        ch = substr(s, i, 1)
+        if (ch == "\\" || ch == "\"") {
+          out = out "\\" ch
+        } else {
+          out = out ch
+        }
+      }
+      return out
+    }
     function emit_header(    clean) {
       clean = trim(desc)
       if (clean == "") {
         print "Missing description in SKILL.md frontmatter" > "/dev/stderr"
         exit 3
       }
-      gsub(/\\/, "\\\\", clean)
-      gsub(/"/, "\\\"", clean)
+      clean = escape_double(clean)
       print "---"
       print "description: \"" clean "\""
       print "---"
@@ -453,42 +462,93 @@ render_opencode_command() {
         exit 4
       }
     }
-  ' "$src_md" > "$dst_md"
+  ' "$src_md" > "$tmp_file"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+
+  chmod 644 "$tmp_file"
+  if ! mv -f "$tmp_file" "$dst_md"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
 }
 
-list_optional_subdir_files() {
+write_lf_file_atomic() {
+  local src_file="$1"
+  local dst_file="$2"
+  local dst_dir tmp_file
+  dst_dir="$(dirname "$dst_file")"
+  tmp_file="$(mktemp "$dst_dir/.sde-workflow.XXXXXX")"
+  if ! tr -d '\r' < "$src_file" > "$tmp_file"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+  chmod 644 "$tmp_file"
+  if ! mv -f "$tmp_file" "$dst_file"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+}
+
+copy_file_atomic() {
+  local src_file="$1"
+  local dst_file="$2"
+  local dst_dir tmp_file
+  dst_dir="$(dirname "$dst_file")"
+  tmp_file="$(mktemp "$dst_dir/.sde-workflow.XXXXXX")"
+  if ! cp "$src_file" "$tmp_file"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+  chmod 644 "$tmp_file"
+  if ! mv -f "$tmp_file" "$dst_file"; then
+    rm -f "$tmp_file"
+    return 1
+  fi
+}
+
+list_codex_agent_files() {
   local src_dir="$1"
-  shift
-  local sub src_sub file rel
-  for sub in "$@"; do
-    src_sub="$src_dir/$sub"
-    [[ -d "$src_sub" ]] || continue
-    while IFS= read -r file; do
-      rel="${file#"$src_sub/"}"
-      printf '%s/%s\n' "$sub" "$rel"
-    done < <(find "$src_sub" -type f | LC_ALL=C sort)
-  done
+  local src_agents="$src_dir/agents"
+  [[ -d "$src_agents" ]] || return 0
+  local file rel
+  while IFS= read -r file; do
+    rel="${file#"$src_agents/"}"
+    printf '%s\n' "$rel"
+  done < <(find "$src_agents" -type f | LC_ALL=C sort)
 }
 
-copy_optional_subdirs() {
+find_symlink_in_rel_path() {
+  local base_dir="$1"
+  local rel_path="$2"
+  local current="$base_dir"
+  local IFS='/'
+  local part
+  for part in $rel_path; do
+    [[ -n "$part" ]] || continue
+    current="$current/$part"
+    if [[ -L "$current" ]]; then
+      printf '%s' "$current"
+      return 0
+    fi
+  done
+  return 1
+}
+
+copy_codex_agent_files() {
   local src_dir="$1"
   local dst_dir="$2"
-  shift 2
+  local src_agents="$src_dir/agents"
+  local dst_agents="$dst_dir/agents"
   local rel src_file dst_file
   while IFS= read -r rel; do
     [[ -n "$rel" ]] || continue
-    src_file="$src_dir/$rel"
-    dst_file="$dst_dir/$rel"
+    src_file="$src_agents/$rel"
+    dst_file="$dst_agents/$rel"
     mkdir -p "$(dirname "$dst_file")"
-    case "$rel" in
-      *.md|*.yaml|*.yml|*.txt|*.json|*.sh|*.ps1|*.py|*.js|*.ts|*.toml|*.cfg|*.ini)
-        tr -d '\r' < "$src_file" > "$dst_file"
-        ;;
-      *)
-        cp "$src_file" "$dst_file"
-        ;;
-    esac
-  done < <(list_optional_subdir_files "$src_dir" "$@")
+    copy_file_atomic "$src_file" "$dst_file"
+  done < <(list_codex_agent_files "$src_dir")
 }
 
 print_overlap_notice() {
@@ -542,8 +602,6 @@ if [[ "$INSTALL_ALL" -eq 1 ]]; then
   SELECTED=("${KNOWN_TARGETS[@]}")
 elif [[ "${#RAW_TARGETS[@]}" -gt 0 ]]; then
   normalize_targets "${RAW_TARGETS[@]}"
-elif [[ "$ASSUME_YES" -eq 1 ]]; then
-  SELECTED=("${KNOWN_TARGETS[@]}")
 else
   prompt_for_targets
 fi
@@ -562,6 +620,7 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
   fi
 
   CHECKED_SKILLS=()
+  SKIPPED_UNINSTALL=0
   for target in "${SELECTED[@]}"; do
     base_dir="$(target_base_dir "$target")"
     printf '\n-> %s\n' "$(target_label "$target")"
@@ -579,11 +638,15 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
       fi
 
       if [[ -e "$target_path" || -L "$target_path" ]]; then
-        if [[ "$DRY_RUN" -eq 1 ]]; then
+        if [[ -L "$target_path" ]]; then
+          SKIPPED_UNINSTALL=1
+          if [[ "$DRY_RUN" -eq 1 ]]; then
+            printf '   [DRY RUN] Would skip symlinked path (leaving link and target intact): %s\n' "$target_path"
+          else
+            printf '   [SKIPPED] Leaving symlinked path untouched: %s\n' "$target_path"
+          fi
+        elif [[ "$DRY_RUN" -eq 1 ]]; then
           printf '   [DRY RUN] Would remove: %s\n' "$target_path"
-        elif [[ -L "$target_path" ]]; then
-          rm -f "$target_path"
-          printf '   Removed link (target kept intact): %s\n' "$target_path"
         else
           rm -rf "$target_path"
           printf '   Removed: %s\n' "$target_path"
@@ -603,6 +666,9 @@ if [[ "$UNINSTALL" -eq 1 ]]; then
     fi
   done
 
+  if [[ "$SKIPPED_UNINSTALL" -eq 1 ]]; then
+    printf '\nOne or more symlinked paths were left untouched. Remove the symlink manually if you want to remove it.\n'
+  fi
   print_overlap_notice "uninstall" "${CHECKED_SKILLS[@]+"${CHECKED_SKILLS[@]}"}"
   printf '\nDone.\n'
   exit 0
@@ -629,6 +695,7 @@ else
   printf 'Installing user-level skills: %s\n' "${SKILLS[*]}"
 fi
 
+SUMMARY_LINES=()
 for target in "${SELECTED[@]}"; do
   base_dir="$(target_base_dir "$target")"
   printf '\n-> %s\n' "$(target_label "$target")"
@@ -663,6 +730,7 @@ for target in "${SELECTED[@]}"; do
       fi
     else
       dst_skill_dir="$base_dir/$skill"
+      dst_skill_md="$dst_skill_dir/SKILL.md"
       verb="Would install"
       action="Installed"
       if [[ -e "$dst_skill_dir" || -L "$dst_skill_dir" ]]; then
@@ -676,23 +744,47 @@ for target in "${SELECTED[@]}"; do
         continue
       fi
 
+      linked_target=""
+      if [[ -L "$dst_skill_md" ]]; then
+        linked_target="$dst_skill_md"
+      fi
+
+      agent_rels=()
       if [[ "$target" == "codex" ]]; then
-        sub_args=(agents references scripts assets)
-      elif [[ "$target" == "antigravity" ]]; then
-        sub_args=(references scripts assets examples resources)
-      else
-        sub_args=(references scripts assets)
+        while IFS= read -r rel; do
+          [[ -n "$rel" ]] && agent_rels+=("$rel")
+        done < <(list_codex_agent_files "$src_skill_dir")
+        if [[ -z "$linked_target" && "${#agent_rels[@]}" -gt 0 ]]; then
+          if [[ -L "$dst_skill_dir/agents" ]]; then
+            linked_target="$dst_skill_dir/agents"
+          else
+            for rel in "${agent_rels[@]}"; do
+              if hit="$(find_symlink_in_rel_path "$dst_skill_dir/agents" "$rel")"; then
+                linked_target="$hit"
+                break
+              fi
+            done
+          fi
+        fi
+      fi
+
+      if [[ -n "$linked_target" ]]; then
+        printf '   [SKIPPED] Refusing to overwrite symlinked path: %s\n' "$linked_target"
+        SKIPPED_ANY=1
+        continue
       fi
 
       if [[ "$DRY_RUN" -eq 1 ]]; then
-        printf '   [DRY RUN] %s: %s/SKILL.md\n' "$verb" "$dst_skill_dir"
-        while IFS= read -r rel; do
-          [[ -n "$rel" ]] && printf '   [DRY RUN] %s: %s/%s\n' "$verb" "$dst_skill_dir" "$rel"
-        done < <(list_optional_subdir_files "$src_skill_dir" "${sub_args[@]}")
+        printf '   [DRY RUN] %s: %s\n' "$verb" "$dst_skill_md"
+        for rel in "${agent_rels[@]+"${agent_rels[@]}"}"; do
+          printf '   [DRY RUN] %s: %s/agents/%s\n' "$verb" "$dst_skill_dir" "$rel"
+        done
       else
         mkdir -p "$dst_skill_dir"
-        tr -d '\r' < "$src_skill_md" > "$dst_skill_dir/SKILL.md"
-        copy_optional_subdirs "$src_skill_dir" "$dst_skill_dir" "${sub_args[@]}"
+        write_lf_file_atomic "$src_skill_md" "$dst_skill_md"
+        if [[ "${#agent_rels[@]}" -gt 0 ]]; then
+          copy_codex_agent_files "$src_skill_dir" "$dst_skill_dir"
+        fi
         printf '   %s: %s\n' "$action" "$dst_skill_dir"
         installed_for_target+=("$skill")
       fi
@@ -704,6 +796,20 @@ for target in "${SELECTED[@]}"; do
   elif [[ "${#installed_for_target[@]}" -gt 0 ]]; then
     save_manifest_skills "$target" "${installed_for_target[@]}"
   fi
+
+  if [[ "${#installed_for_target[@]}" -eq 0 ]]; then
+    SUMMARY_LINES+=("  - $(target_label "$target"): none installed (symlinked paths skipped)")
+  else
+    prefix="/"
+    [[ "$target" == "codex" ]] && prefix='$'
+    hint=""
+    for skill in "${installed_for_target[@]}"; do
+      [[ -n "$hint" ]] && hint="$hint, "
+      hint="${hint}${prefix}${skill}"
+    done
+    [[ "$target" == "codex" ]] && hint="$hint (or /skills)"
+    SUMMARY_LINES+=("  - $(target_label "$target"): $hint")
+  fi
 done
 
 printf '\n'
@@ -711,16 +817,8 @@ if [[ "$DRY_RUN" -eq 1 ]]; then
   printf 'Dry run complete. No files were changed.\n'
 else
   printf 'Setup complete! Installed at user level (available across all projects, manual-only):\n'
-  for target in "${SELECTED[@]}"; do
-    prefix="/"
-    [[ "$target" == "codex" ]] && prefix='$'
-    hint=""
-    for skill in "${SKILLS[@]}"; do
-      [[ -n "$hint" ]] && hint="$hint, "
-      hint="${hint}${prefix}${skill}"
-    done
-    [[ "$target" == "codex" ]] && hint="$hint (or /skills)"
-    printf '  - %s: %s\n' "$(target_label "$target")" "$hint"
+  for line in "${SUMMARY_LINES[@]}"; do
+    printf '%s\n' "$line"
   done
   if [[ "$SKIPPED_ANY" -eq 1 ]]; then
     printf '\nOne or more symlinked paths were left untouched. Remove the symlink first if you want this installer to manage it.\n'
