@@ -4,7 +4,7 @@ set -euo pipefail
 REPO="${SDE_WORKFLOW_REPO:-krishiraj123/SDE-WORKFLOW}"
 BRANCH="${SDE_WORKFLOW_BRANCH:-main}"
 KNOWN_TARGETS=(claude copilot opencode codex antigravity)
-DEFAULT_SKILLS=(plan-feature review-plan)
+DEFAULT_SKILLS=(plan-feature review-plan review-code fix-review)
 
 RAW_TARGETS=()
 INSTALL_ALL=0
@@ -863,7 +863,7 @@ else
   fi
   if contains_item "codex" "${SELECTED[@]}"; then
     printf '\nCodex tip: Codex replaced custom /slash markdown files with skills.\n'
-    printf 'Invoke them explicitly via $<name> (e.g. $plan-feature / $review-plan) or the /skills menu.\n'
+    printf 'Invoke them explicitly via $<name> (e.g. $plan-feature / $review-plan / $review-code / $fix-review) or the /skills menu.\n'
   fi
   if contains_item "antigravity" "${SELECTED[@]}"; then
     printf '\nAntigravity tip: Both the Antigravity App and VS Code extension share ~/.gemini/config/skills/.\n'

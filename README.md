@@ -1,6 +1,6 @@
 # SDE-WORKFLOW
 
-On-demand, **manual-only**, **user-level (global)** slash commands and skills for turning vague feature ideas into production-grade, agent-ready implementation plans — and reviewing them in a fresh chat window to save tokens.
+On-demand, **manual-only**, **user-level (global)** slash commands and skills for turning vague feature ideas into production-grade, agent-ready implementation plans, reviewing plans, adversarially reviewing code, and fixing review findings with a 1-round re-review gate — each in a fresh chat window to save tokens and eliminate bias.
 
 Installed once in your user profile (`~` / `%USERPROFILE%`), so they work across **every project and repository** on that device — no copying files into individual repos.
 
@@ -14,6 +14,8 @@ Works across **Claude Code**, **VS Code GitHub Copilot Chat** (not CLI), **OpenC
 | :--- | :--- | :--- |
 | **`/plan-feature`** (`$plan-feature` in Codex) | Explores the real codebase first, relentlessly grills you on unclear decisions (inspired by `grill-me`) with **pros, tradeoffs, and a recommended option for every choice**, then writes a self-contained, agent-ready implementation plan. | Yes — explicit invocation only |
 | **`/review-plan`** (`$review-plan` in Codex) | Run in a **fresh chat window** to audit a saved plan against the actual repo for hallucinated paths/symbols, edge cases, security/migration/concurrency risks, and ambiguity before coding starts. Read-only by default. | Yes — explicit invocation only |
+| **`/review-code`** (`$review-code` in Codex) | Run in a **fresh chat window** to adversarially audit diffs, branches, commits, or files for logic/state bugs, edge cases, security vulnerabilities, concurrency/data/resource/performance risks, contract breaks, and test gaps. Read-only by default. | Yes — explicit invocation only |
+| **`/fix-review`** (`$fix-review` in Codex) | Run in a **fresh chat window** to verify and fix `/review-code` findings, add regression tests, run verification checks, and trigger **1 independent Round-2 re-review** (fresh read-only subagent, or fresh-chat handoff if unavailable) before pushing to a PR. Never auto-commits/pushes. | Yes — explicit invocation only |
 
 ---
 
@@ -65,17 +67,17 @@ All targets install at the **user level** under your home directory (`~` / `%USE
 
 | Editor (`--targets` id) | Global Install Location | How Manual-Only Is Enforced | How to Invoke |
 | :--- | :--- | :--- | :--- |
-| **Claude Code** (`claude`) | `~/.claude/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/plan-feature ...` / `/review-plan ...` |
-| **VS Code Copilot Chat** (`copilot`, not CLI) | `~/.copilot/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/plan-feature ...` / `/review-plan ...` |
-| **OpenCode** (`opencode`) | `~/.config/opencode/commands/<name>.md` | Custom commands are inherently manual-only (never auto-invoked) | `/plan-feature ...` / `/review-plan ...` |
-| **OpenAI Codex** (`codex`) | `~/.agents/skills/<name>/SKILL.md` + `agents/openai.yaml` | `policy.allow_implicit_invocation: false` (plus `disable-model-invocation: true` & `opencode/autoinvoke: false` so other tools scanning `~/.agents/skills` also never auto-invoke it) | `$plan-feature ...` / `$review-plan ...` (or `/skills`) |
-| **Google Antigravity** (`antigravity` or `agy`, App & VS Code Extension) | `~/.gemini/config/skills/<name>/SKILL.md` | `disable-model-invocation: true` | `/plan-feature ...` / `/review-plan ...` |
+| **Claude Code** (`claude`) | `~/.claude/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
+| **VS Code Copilot Chat** (`copilot`, not CLI) | `~/.copilot/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
+| **OpenCode** (`opencode`) | `~/.config/opencode/commands/<name>.md` | Custom commands are inherently manual-only (never auto-invoked) | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
+| **OpenAI Codex** (`codex`) | `~/.agents/skills/<name>/SKILL.md` + `agents/openai.yaml` | `policy.allow_implicit_invocation: false` (plus `disable-model-invocation: true` & `opencode/autoinvoke: false` so other tools scanning `~/.agents/skills` also never auto-invoke it) | `$plan-feature ...` / `$review-plan ...` / `$review-code ...` / `$fix-review ...` (or `/skills`) |
+| **Google Antigravity** (`antigravity` or `agy`, App & VS Code Extension) | `~/.gemini/config/skills/<name>/SKILL.md` | `disable-model-invocation: true` | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
 
 **Editor & cross-discovery notes:**
 - **VS Code Copilot Chat:** Reload the VS Code window after first install if the slash commands do not appear immediately. Confirm Agent Skills are enabled (`chat.useAgentSkills`, enabled by default in current VS Code).
 - **OpenCode:** Respects `XDG_CONFIG_HOME` when set (otherwise `~/.config/opencode/commands/`). Commands are generated directly from `skills/<name>/SKILL.md` at install time so there is a single source of truth.
-- **OpenAI Codex:** Codex deprecated and removed custom `/slash` markdown files (`~/.codex/prompts/`) in favor of skills, so invoke them explicitly with `$plan-feature` / `$review-plan` or via `/skills`. Note that Codex's `SKILL.md` copy intentionally keeps `disable-model-invocation: true`, `user-invocable: true`, and `argument-hint`: Codex CLI ignores unknown frontmatter keys, while VS Code Copilot Chat reads them when scanning `~/.agents/skills/` (preventing unintended auto-invocation).
-- **Google Antigravity (App & VS Code Extension):** Both the desktop **Antigravity App** and the **Antigravity VS Code extension** share the same global user-level directory `~/.gemini/config/skills/` (`%USERPROFILE%\.gemini\config\skills\` on Windows). Antigravity natively honors `disable-model-invocation: true` (keeping the skills hidden from autonomous invocation while still exposing `/plan-feature` and `/review-plan`). Run `/skills reload` or open a new chat if newly installed skills do not appear immediately.
+- **OpenAI Codex:** Codex deprecated and removed custom `/slash` markdown files (`~/.codex/prompts/`) in favor of skills, so invoke them explicitly with `$plan-feature` / `$review-plan` / `$review-code` / `$fix-review` or via `/skills`. Note that Codex's `SKILL.md` copy intentionally keeps `disable-model-invocation: true`, `user-invocable: true`, and `argument-hint`: Codex CLI ignores unknown frontmatter keys, while VS Code Copilot Chat reads them when scanning `~/.agents/skills/` (preventing unintended auto-invocation).
+- **Google Antigravity (App & VS Code Extension):** Both the desktop **Antigravity App** and the **Antigravity VS Code extension** share the same global user-level directory `~/.gemini/config/skills/` (`%USERPROFILE%\.gemini\config\skills\` on Windows). Antigravity natively honors `disable-model-invocation: true` (keeping the skills hidden from autonomous invocation while still exposing `/plan-feature`, `/review-plan`, `/review-code`, and `/fix-review`). Run `/skills reload` or open a new chat if newly installed skills do not appear immediately.
 - **Shared-directory overlap:** Both VS Code Copilot Chat and OpenCode also scan `~/.claude/skills/` and `~/.agents/skills/`, and Antigravity also scans `~/.agents/skills/` (at lower priority than `~/.gemini/config/skills/`). If you install multiple editors, duplicate entries may appear in their pickers (all remain manual-only), and uninstalling only `copilot`/`opencode` (or only `antigravity`) will not hide copies still installed under `claude` or `codex`.
 
 ---
@@ -96,6 +98,20 @@ All targets install at the **user level** under your home directory (`~` / `%USE
 
 3. **Implement (in a fresh chat window):**
    Paste the kickoff prompt printed by `/review-plan` so the coding agent executes the approved plan step-by-step and stops if repo reality diverges.
+
+4. **Review Code (in a fresh chat window before committing/merging):**
+   ```text
+   /review-code
+   ```
+   *(Or scope it explicitly, e.g., `/review-code staged`, `/review-code main..HEAD`, `/review-code src/auth/ security`, or `/review-code main..HEAD docs/plans/YYYY-MM-DD-password-reset.md`.)*
+   Traces edge cases, failure paths, concurrency, and security boundaries against the actual repo and returns a severity-ranked verdict (`APPROVE`, `APPROVE WITH MINOR EDITS`, `REQUEST CHANGES`, or `BLOCKED — Incomplete Review`).
+
+5. **Fix Review Findings & Re-Review (in a fresh chat window before pushing to PR):**
+   ```text
+   /fix-review <paste findings or path/to/review.md>
+   ```
+   *(Optionally add `F1,F2` or `all`; defaults to `CRITICAL` + `MAJOR` findings.)*
+   Verifies each finding against live code, applies minimal root-cause fixes + regression tests, runs verification checks, and triggers **exactly 1 independent Round-2 re-review** (via a fresh read-only subagent, or prints a fresh-chat `/review-code` handoff if no subagent tool is available) before reporting `READY TO PUSH` or `HOLD — DO NOT PUSH`. Never auto-commits or auto-pushes.
 
 *(In Codex, replace `/` with `$`.)*
 
@@ -127,7 +143,13 @@ SDE-WORKFLOW/
 │   ├── plan-feature/
 │   │   ├── SKILL.md               # Single source of truth (Claude, Copilot, Codex, Antigravity, & OpenCode template)
 │   │   └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
-│   └── review-plan/
+│   ├── review-plan/
+│   │   ├── SKILL.md               # Single source of truth
+│   │   └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
+│   ├── review-code/
+│   │   ├── SKILL.md               # Single source of truth
+│   │   └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
+│   └── fix-review/
 │       ├── SKILL.md               # Single source of truth
 │       └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
 ├── install.ps1                    # Windows PowerShell installer (local & remote)

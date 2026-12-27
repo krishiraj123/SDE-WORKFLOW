@@ -1,0 +1,5 @@
+interface:
+  display_name: "Fix Review"
+  short_description: "Fix code-review findings and run 1 re-review round before PR push"
+policy:
+  allow_implicit_invocation: false

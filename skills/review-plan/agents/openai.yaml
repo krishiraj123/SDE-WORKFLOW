@@ -1,2 +1,5 @@
+interface:
+  display_name: "Review Plan"
+  short_description: "Adversarially review an implementation plan against the repo"
 policy:
   allow_implicit_invocation: false

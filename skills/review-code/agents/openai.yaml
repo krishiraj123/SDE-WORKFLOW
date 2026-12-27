@@ -1,0 +1,5 @@
+interface:
+  display_name: "Review Code"
+  short_description: "Adversarially review code for bugs, edge cases, and security gaps"
+policy:
+  allow_implicit_invocation: false

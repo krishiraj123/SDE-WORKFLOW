@@ -1,2 +1,5 @@
+interface:
+  display_name: "Plan Feature"
+  short_description: "Grill decisions and write an agent-ready implementation plan"
 policy:
   allow_implicit_invocation: false

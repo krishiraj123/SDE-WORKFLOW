@@ -37,7 +37,7 @@ try {
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $KnownTargets = @("claude", "copilot", "opencode", "codex", "antigravity")
-$DefaultSkills = @("plan-feature", "review-plan")
+$DefaultSkills = @("plan-feature", "review-plan", "review-code", "fix-review")
 $SkillNamePattern = '^[a-zA-Z0-9][a-zA-Z0-9._-]*$'
 
 function Get-HomeDir {
@@ -739,7 +739,7 @@ try {
         if ($SelectedTargets -contains "codex") {
             Write-Host ""
             Write-Host "Codex tip: Codex replaced custom /slash markdown files with skills." -ForegroundColor DarkGray
-            Write-Host "Invoke them explicitly via `$<name> (e.g. `$plan-feature / `$review-plan) or the /skills menu." -ForegroundColor DarkGray
+            Write-Host "Invoke them explicitly via `$<name> (e.g. `$plan-feature / `$review-plan / `$review-code / `$fix-review) or the /skills menu." -ForegroundColor DarkGray
         }
         if ($SelectedTargets -contains "antigravity") {
             Write-Host ""
