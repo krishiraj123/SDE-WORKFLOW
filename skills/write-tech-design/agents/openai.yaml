@@ -1,0 +1,5 @@
+interface:
+  display_name: "Write Tech Design"
+  short_description: "Write an industry-standard Tech Design Document for an implemented feature"
+policy:
+  allow_implicit_invocation: false

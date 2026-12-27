@@ -1,0 +1,5 @@
+interface:
+  display_name: "Write Security Report"
+  short_description: "Write an industry-standard Security Remediation Report for fixed issues"
+policy:
+  allow_implicit_invocation: false

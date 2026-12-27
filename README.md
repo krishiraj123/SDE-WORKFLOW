@@ -1,137 +1,269 @@
 # SDE-WORKFLOW
 
-On-demand, **manual-only**, **user-level (global)** slash commands and skills for turning vague feature ideas into production-grade, agent-ready implementation plans, reviewing plans, adversarially reviewing code, and fixing review findings with a 1-round re-review gate — each in a fresh chat window to save tokens and eliminate bias.
+Manual-only, global AI coding workflows that help you plan features, review plans and code, fix review findings safely, and write technical and security docs — across **five editors** with one install command.
 
-Installed once in your user profile (`~` / `%USERPROFILE%`), so they work across **every project and repository** on that device — no copying files into individual repos.
+- **Manual-only:** Commands never auto-trigger or consume context until you invoke them.
+- **Global install:** Installed once in your user profile (`~` / `%USERPROFILE%`), so they work in every repo on that machine without copying files into projects.
+- **Fresh-chat isolation:** Run each stage in a new chat window to save tokens and avoid confirmation bias.
+- **Grounded and safe:** Read-only by default for reviews and docs, grounded in live repository state, and never auto-commits or pushes code.
 
-Works across **Claude Code**, **VS Code GitHub Copilot Chat** (not CLI), **OpenCode**, **OpenAI Codex**, and **Google Antigravity** (both the **Antigravity App** and the **VS Code extension**). You can install for **one or multiple** editors in a single command on any device.
+## Contents
+
+- [Workflow Overview](#workflow-overview)
+- [Quick Start](#quick-start)
+- [Included Commands](#included-commands)
+- [Step-by-Step Usage](#step-by-step-usage)
+- [Supported Editors](#supported-editors)
+- [Managing Your Installation](#managing-your-installation)
+- [Safety and Security](#safety-and-security)
+- [Troubleshooting](#troubleshooting)
+- [Repository Structure](#repository-structure)
 
 ---
 
-## Included Workflows
+## Workflow Overview
 
-| Command | Purpose | Never Auto-Triggered? |
-| :--- | :--- | :--- |
-| **`/plan-feature`** (`$plan-feature` in Codex) | Explores the real codebase first, relentlessly grills you on unclear decisions (inspired by `grill-me`) with **pros, tradeoffs, and a recommended option for every choice**, then writes a self-contained, agent-ready implementation plan. | Yes — explicit invocation only |
-| **`/review-plan`** (`$review-plan` in Codex) | Run in a **fresh chat window** to audit a saved plan against the actual repo for hallucinated paths/symbols, edge cases, security/migration/concurrency risks, and ambiguity before coding starts. Read-only by default. | Yes — explicit invocation only |
-| **`/review-code`** (`$review-code` in Codex) | Run in a **fresh chat window** to adversarially audit diffs, branches, commits, or files for logic/state bugs, edge cases, security vulnerabilities, concurrency/data/resource/performance risks, contract breaks, and test gaps. Read-only by default. | Yes — explicit invocation only |
-| **`/fix-review`** (`$fix-review` in Codex) | Run in a **fresh chat window** to verify and fix `/review-code` findings, add regression tests, run verification checks, and trigger **1 independent Round-2 re-review** (fresh read-only subagent, or fresh-chat handoff if unavailable) before pushing to a PR. Never auto-commits/pushes. | Yes — explicit invocation only |
+```mermaid
+flowchart LR
+    A["/plan-feature: Plan"] --> B["/review-plan: Audit plan"]
+    B --> C["Implement in fresh chat"]
+    C --> D["/review-code: Audit diff"]
+    D --> E["/fix-review: Fix + 1 re-review"]
+    E --> F["Ship to PR / main"]
+    F -.-> G["/write-tech-design: TDD"]
+    F -.-> H["/write-security-report: Report"]
+```
+
+> Use a **fresh chat window** for each step. In **OpenAI Codex**, replace `/` with `$` (for example, `$plan-feature`).
 
 ---
 
-## 1-Click Setup (Any Device)
+## Quick Start
 
-> **Note:** Remote one-liners require this GitHub repository to be **public**. If it is private, clone the repo once and run `setup.bat`, `.\install.ps1`, or `./install.sh` locally.
+### Prerequisites
 
-### Windows (PowerShell — Interactive Multi-Select)
+- At least one supported editor: **Claude Code**, **VS Code GitHub Copilot Chat** (not CLI), **OpenCode**, **OpenAI Codex**, or **Google Antigravity** (App or VS Code extension).
+- **Windows:** PowerShell 5.1+.
+- **macOS / Linux:** Bash (`curl` required for remote install).
+
+> **Private repository?** The remote one-liners below require this GitHub repository to be **public**. If it is private, clone the repo once and run `setup.bat`, `.\install.ps1`, or `./install.sh` locally.
+
+### Windows (PowerShell)
+
+**Interactive multi-select (recommended):**
 
 ```powershell
 irm https://raw.githubusercontent.com/krishiraj123/SDE-WORKFLOW/main/install.ps1 | iex
 ```
 
-Select any combination in the prompt (e.g., `1,2`, `1 3`, or `all`).
+Enter any combination when prompted (for example `1,2`, `1 5`, or `all`).
 
-**Non-interactive (install specific editors or all):**
+**Non-interactive:**
 
 ```powershell
-# All 5 editors
+# Install for all 5 editors
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/krishiraj123/SDE-WORKFLOW/main/install.ps1))) -Targets all
 
-# Only Claude Code + VS Code Copilot Chat + Antigravity
+# Install for specific editors only
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/krishiraj123/SDE-WORKFLOW/main/install.ps1))) -Targets claude,copilot,antigravity
 ```
 
-**Local double-click:** If you clone this repo on Windows, double-click **`setup.bat`**.
+**Local clone:** Double-click `setup.bat`, or run `.\install.ps1 -Targets all`.
 
-### macOS / Linux (Bash — Interactive Multi-Select)
+### macOS / Linux (Bash)
+
+**Interactive multi-select (recommended):**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/krishiraj123/SDE-WORKFLOW/main/install.sh | bash
 ```
 
-**Non-interactive (install specific editors or all):**
+**Non-interactive:**
 
 ```bash
-# All 5 editors
+# Install for all 5 editors
 curl -fsSL https://raw.githubusercontent.com/krishiraj123/SDE-WORKFLOW/main/install.sh | bash -s -- --all
 
-# Only OpenCode + Codex + Antigravity
+# Install for specific editors only
 curl -fsSL https://raw.githubusercontent.com/krishiraj123/SDE-WORKFLOW/main/install.sh | bash -s -- --targets opencode,codex,antigravity
 ```
 
----
+**Local clone:** Run `./install.sh` (interactive) or `./install.sh --all`.
 
-## Supported Editors & User-Level (Global) Install Paths
+### After Installing
 
-All targets install at the **user level** under your home directory (`~` / `%USERPROFILE%`), making them available globally across all projects:
-
-| Editor (`--targets` id) | Global Install Location | How Manual-Only Is Enforced | How to Invoke |
-| :--- | :--- | :--- | :--- |
-| **Claude Code** (`claude`) | `~/.claude/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
-| **VS Code Copilot Chat** (`copilot`, not CLI) | `~/.copilot/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
-| **OpenCode** (`opencode`) | `~/.config/opencode/commands/<name>.md` | Custom commands are inherently manual-only (never auto-invoked) | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
-| **OpenAI Codex** (`codex`) | `~/.agents/skills/<name>/SKILL.md` + `agents/openai.yaml` | `policy.allow_implicit_invocation: false` (plus `disable-model-invocation: true` & `opencode/autoinvoke: false` so other tools scanning `~/.agents/skills` also never auto-invoke it) | `$plan-feature ...` / `$review-plan ...` / `$review-code ...` / `$fix-review ...` (or `/skills`) |
-| **Google Antigravity** (`antigravity` or `agy`, App & VS Code Extension) | `~/.gemini/config/skills/<name>/SKILL.md` | `disable-model-invocation: true` | `/plan-feature ...` / `/review-plan ...` / `/review-code ...` / `/fix-review ...` |
-
-**Editor & cross-discovery notes:**
-- **VS Code Copilot Chat:** Reload the VS Code window after first install if the slash commands do not appear immediately. Confirm Agent Skills are enabled (`chat.useAgentSkills`, enabled by default in current VS Code).
-- **OpenCode:** Respects `XDG_CONFIG_HOME` when set (otherwise `~/.config/opencode/commands/`). Commands are generated directly from `skills/<name>/SKILL.md` at install time so there is a single source of truth.
-- **OpenAI Codex:** Codex deprecated and removed custom `/slash` markdown files (`~/.codex/prompts/`) in favor of skills, so invoke them explicitly with `$plan-feature` / `$review-plan` / `$review-code` / `$fix-review` or via `/skills`. Note that Codex's `SKILL.md` copy intentionally keeps `disable-model-invocation: true`, `user-invocable: true`, and `argument-hint`: Codex CLI ignores unknown frontmatter keys, while VS Code Copilot Chat reads them when scanning `~/.agents/skills/` (preventing unintended auto-invocation).
-- **Google Antigravity (App & VS Code Extension):** Both the desktop **Antigravity App** and the **Antigravity VS Code extension** share the same global user-level directory `~/.gemini/config/skills/` (`%USERPROFILE%\.gemini\config\skills\` on Windows). Antigravity natively honors `disable-model-invocation: true` (keeping the skills hidden from autonomous invocation while still exposing `/plan-feature`, `/review-plan`, `/review-code`, and `/fix-review`). Run `/skills reload` or open a new chat if newly installed skills do not appear immediately.
-- **Shared-directory overlap:** Both VS Code Copilot Chat and OpenCode also scan `~/.claude/skills/` and `~/.agents/skills/`, and Antigravity also scans `~/.agents/skills/` (at lower priority than `~/.gemini/config/skills/`). If you install multiple editors, duplicate entries may appear in their pickers (all remain manual-only), and uninstalling only `copilot`/`opencode` (or only `antigravity`) will not hide copies still installed under `claude` or `codex`.
+- **VS Code Copilot Chat:** Reload the window if the slash commands do not appear immediately. Confirm Agent Skills are enabled (`chat.useAgentSkills`, on by default in current VS Code).
+- **Google Antigravity:** Run `/skills reload` or open a new chat if newly installed skills do not appear immediately.
+- **OpenAI Codex:** Invoke skills with `$<name>` or through `/skills`.
 
 ---
 
-## Daily Workflow
+## Included Commands
 
-1. **Plan (in your working repo):**
-   ```text
-   /plan-feature Add password reset via expiring single-use email tokens
-   ```
-   The agent inspects the codebase first, grills you round-by-round with options, pros, tradeoffs, and recommendations, confirms decisions, and writes the plan (e.g., `docs/plans/YYYY-MM-DD-password-reset.md`).
+All commands require explicit invocation and are never auto-triggered by the model.
 
-2. **Review (open a fresh chat window to save tokens and avoid bias):**
-   ```text
-   /review-plan docs/plans/YYYY-MM-DD-password-reset.md
-   ```
-   Verifies cited paths/symbols/commands against the real repo and returns a severity-ranked report (`READY`, `READY WITH MINOR EDITS`, or `NEEDS REVISION`) with exact fixes.
-
-3. **Implement (in a fresh chat window):**
-   Paste the kickoff prompt printed by `/review-plan` so the coding agent executes the approved plan step-by-step and stops if repo reality diverges.
-
-4. **Review Code (in a fresh chat window before committing/merging):**
-   ```text
-   /review-code
-   ```
-   *(Or scope it explicitly, e.g., `/review-code staged`, `/review-code main..HEAD`, `/review-code src/auth/ security`, or `/review-code main..HEAD docs/plans/YYYY-MM-DD-password-reset.md`.)*
-   Traces edge cases, failure paths, concurrency, and security boundaries against the actual repo and returns a severity-ranked verdict (`APPROVE`, `APPROVE WITH MINOR EDITS`, `REQUEST CHANGES`, or `BLOCKED — Incomplete Review`).
-
-5. **Fix Review Findings & Re-Review (in a fresh chat window before pushing to PR):**
-   ```text
-   /fix-review <paste findings or path/to/review.md>
-   ```
-   *(Optionally add `F1,F2` or `all`; defaults to `CRITICAL` + `MAJOR` findings.)*
-   Verifies each finding against live code, applies minimal root-cause fixes + regression tests, runs verification checks, and triggers **exactly 1 independent Round-2 re-review** (via a fresh read-only subagent, or prints a fresh-chat `/review-code` handoff if no subagent tool is available) before reporting `READY TO PUSH` or `HOLD — DO NOT PUSH`. Never auto-commits or auto-pushes.
-
-*(In Codex, replace `/` with `$`.)*
+| Command | Codex | What It Does | Writes Files? | Key Output / Gate |
+| :--- | :--- | :--- | :--- | :--- |
+| `/plan-feature` | `$plan-feature` | Inspects the repo, asks clarifying questions with options, pros, tradeoffs, and recommendations, confirms decisions, then writes an agent-ready plan. | New plan `.md` only (after confirmation) | Self-contained plan (default `docs/plans/YYYY-MM-DD-<slug>.md`) |
+| `/review-plan` | `$review-plan` | Audits a plan against live code for hallucinated paths/symbols, edge cases, risks, and ambiguity before coding starts. | No (read-only unless you ask afterward) | `READY`, `READY WITH MINOR EDITS`, `NEEDS REVISION`, or `BLOCKED — Incomplete Review` |
+| `/review-code` | `$review-code` | Adversarially audits diffs, branches, commits, or paths for bugs, edge cases, security issues, concurrency/data risks, and test gaps. | No (read-only unless you ask afterward) | `APPROVE`, `APPROVE WITH MINOR EDITS`, `REQUEST CHANGES`, or `BLOCKED — Incomplete Review` |
+| `/fix-review` | `$fix-review` | Verifies and fixes review findings, adds regression tests, runs checks, and triggers **1 independent Round-2 re-review** (fresh read-only subagent, or fresh-chat handoff if unavailable). | Code + tests (never commits/pushes) | `READY TO PUSH` or `HOLD — DO NOT PUSH` |
+| `/write-tech-design` | `$write-tech-design` | Documents an implemented feature as a human-readable Technical Design Document (TDD / RFC / HLD+LLD) with Mermaid diagrams, contracts, mini-ADRs, NFRs, rollout, and file map. | One new `.md` file | `docs/design/YYYY-MM-DD-<slug>.md` (or existing repo doc dir / `out:<path>`) |
+| `/write-security-report` | `$write-security-report` | Investigates a fixed security issue and writes a PSIRT/GHSA, OWASP, NIST-aligned Security Remediation Report with root cause, CVSS vector rationale, variant scan, verification status, and ops actions. | One new `.md` file | `Security_Report_<JiraTicketId>.md` at repo root (or `out:<path>`) |
 
 ---
 
-## Update, Preview, and Uninstall
+## Step-by-Step Usage
 
-Re-running the setup command updates managed `SDE-WORKFLOW` files in place without wiping unrelated custom files or touching any other skills, commands, or settings. Symlinked target paths are left untouched.
+Replace `/` with `$` if you are using OpenAI Codex.
 
-Installed skill names are tracked in `~/.config/sde-workflow/installed-<target>.txt` (respecting `XDG_CONFIG_HOME`, outside all editor folders) so adding new skills under `skills/` also uninstalls cleanly offline. The manifest is deleted automatically on uninstall.
+### 1. Plan a feature
+
+Run in your working repo:
+
+```text
+/plan-feature Add password reset via expiring single-use email tokens
+```
+
+The agent explores the codebase first, asks 2–4 unblocked questions per round (with options, pros, tradeoffs, and a recommended pick), checks alignment with you, and writes a self-contained plan (by default `docs/plans/YYYY-MM-DD-<slug>.md`).
+
+### 2. Review the plan
+
+Open a **fresh chat window**:
+
+```text
+/review-plan docs/plans/YYYY-MM-DD-password-reset.md
+```
+
+The agent checks every cited path, symbol, config key, and command against the live repo. It returns a severity-ranked report (`CRITICAL`, `MAJOR`, `MINOR`, `NIT`) with exact fixes and a verdict.
+
+### 3. Implement the approved plan
+
+Open a **fresh chat window** and paste the kickoff prompt printed by `/review-plan`. The coding agent executes the plan step by step and stops if repository reality diverges from the plan.
+
+### 4. Review the code
+
+Open a **fresh chat window** before committing or merging:
+
+```text
+/review-code
+```
+
+With no arguments, `/review-code` auto-detects uncommitted changes or the current non-default branch diff. You can also pass an explicit scope or focus:
+
+```text
+/review-code staged
+/review-code main..HEAD
+/review-code src/auth/ security
+/review-code main..HEAD docs/plans/YYYY-MM-DD-password-reset.md
+```
+
+### 5. Fix review findings and re-review
+
+Open a **fresh chat window** before pushing to a PR:
+
+```text
+/fix-review <paste findings or path/to/review.md>
+```
+
+- Defaults to `CRITICAL` and `MAJOR` findings (add specific IDs like `F1,F2`, or `all`, to include others).
+- Verifies each finding against live code before editing, applies minimal root-cause fixes with regression tests, and runs repository checks.
+- Triggers **exactly 1 independent Round-2 re-review** using a fresh read-only subagent when supported, or prints a ready-to-paste fresh-chat `/review-code` prompt when no subagent tool is available.
+- Reports `READY TO PUSH` or `HOLD — DO NOT PUSH`. It never commits or pushes for you.
+
+### 6. Document a built feature *(optional)*
+
+Open a **fresh chat window** after completing or shipping a feature:
+
+```text
+/write-tech-design main..HEAD docs/plans/YYYY-MM-DD-password-reset.md
+```
+
+- Scales automatically between **Compact** (small changes, up to ~3–4 files) and **Full** (13-section TDD with optional table of contents for multi-file or cross-boundary changes).
+- Saves to an existing repo doc directory (`docs/design/`, `docs/rfcs/`, `docs/architecture/`, or `docs/tech-design/`), else `docs/design/YYYY-MM-DD-<slug>.md`. Pass `out:<path.md>` to override.
+- Marks unverified runtime/load metrics `[UNVERIFIED]` and unrun checks `NOT RUN (doc-only pass)`.
+
+### 7. Document a fixed security issue *(optional)*
+
+Open a **fresh chat window** after fixing a vulnerability:
+
+```text
+/write-security-report PROJ-123 main..HEAD
+```
+
+- Accepts a Jira ticket key (or `ticket:<ID>`), plus a scope (commit, diff, branch, or paths), pasted finding, or `out:<path.md>`.
+- Saves to `Security_Report_<JiraTicketId>.md` at the project root by default, marked `INTERNAL — Do Not Publish Publicly`.
+- Gives a proposed **CVSS v3.1 vector** with metric-by-metric rationale and marks the numeric score `Pending calculator verification` rather than guessing scores.
+- Flags secret rotation/revocation, git-history exposure, sibling variants, and uninspected production logs honestly.
+
+---
+
+## Supported Editors
+
+| Editor | Target ID | Global Install Path | Manual-Only Enforcement | Invocation |
+| :--- | :--- | :--- | :--- | :--- |
+| **Claude Code** | `claude` | `~/.claude/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/<command>` |
+| **VS Code Copilot Chat** *(not CLI)* | `copilot` | `~/.copilot/skills/<name>/SKILL.md` | `disable-model-invocation: true` + `user-invocable: true` | `/<command>` |
+| **OpenCode** | `opencode` | `~/.config/opencode/commands/<name>.md` | Custom commands are inherently manual-only | `/<command>` |
+| **OpenAI Codex** | `codex` | `~/.agents/skills/<name>/SKILL.md` + `agents/openai.yaml` | `policy.allow_implicit_invocation: false` *(plus `disable-model-invocation: true` & `opencode/autoinvoke: false`)* | `$<command>` or `/skills` |
+| **Google Antigravity** *(App & VS Code Extension)* | `antigravity` *(alias: `agy`)* | `~/.gemini/config/skills/<name>/SKILL.md` | `disable-model-invocation: true` | `/<command>` |
+
+### Editor notes
+
+- **OpenCode:** Respects `XDG_CONFIG_HOME` when set (otherwise `~/.config/opencode/commands/`). Command files are generated directly from `skills/<name>/SKILL.md` at install time.
+- **OpenAI Codex:** Codex replaced custom `/slash` markdown prompts (`~/.codex/prompts/`) with skills, so invoke them with `$<name>` or `/skills`. Its `SKILL.md` copy keeps `disable-model-invocation: true`, `user-invocable: true`, and `argument-hint` because Codex ignores unknown frontmatter keys while VS Code Copilot Chat honors them if it scans `~/.agents/skills/`.
+- **Google Antigravity:** Both the desktop App and the VS Code extension share `~/.gemini/config/skills/` (`%USERPROFILE%\.gemini\config\skills\` on Windows). You can pass `agy` as a shorthand for `antigravity`.
+- **Shared-directory overlap:** VS Code Copilot Chat and OpenCode also scan `~/.claude/skills/` and `~/.agents/skills/`, and Antigravity also scans `~/.agents/skills/` (at lower priority than `~/.gemini/config/skills/`). Installing for multiple editors can show duplicate entries in their pickers (all remain manual-only), and uninstalling only `copilot`, `opencode`, or `antigravity` will not hide copies installed under `claude` or `codex`.
+
+---
+
+## Managing Your Installation
+
+Re-running the installer updates managed `SDE-WORKFLOW` files in place without removing unrelated skills, commands, or settings. Symlinked target paths are left untouched.
+
+Installed skill names are recorded in `~/.config/sde-workflow/installed-<target>.txt` (respecting `XDG_CONFIG_HOME`, outside editor folders) so uninstall works cleanly offline. The manifest is deleted on uninstall.
+
+### Common Actions
 
 | Action | Windows (PowerShell) | macOS / Linux (Bash) |
 | :--- | :--- | :--- |
 | **Preview changes** | `.\install.ps1 -Targets all -DryRun` | `./install.sh --all --dry-run` |
-| **Update** | Re-run the install command | Re-run the install command |
+| **Update installed skills** | Re-run your install command | Re-run your install command |
 | **Uninstall** | `.\install.ps1 -Targets all -Uninstall` | `./install.sh --all --uninstall` |
-| **Custom repo/ref** | `-Repo owner/repo -Ref main` *(or `-Branch`)* | `--repo owner/repo --ref main` *(or `--branch`; accepts branch, tag, or commit SHA)* |
+| **Show help** | `Get-Help .\install.ps1 -Detailed` | `./install.sh --help` |
 
-> **Repo publishing note (Windows):** Before pushing `install.sh` from Windows for the first time, mark it executable so `./install.sh` works after cloning on macOS/Linux:
-> `git update-index --chmod=+x install.sh`
+### Options and Environment Variables
+
+| Purpose | PowerShell | Bash | Env Var |
+| :--- | :--- | :--- | :--- |
+| Select editors | `-Targets claude,copilot` | `-t, --targets claude,copilot` | — |
+| Select all 5 editors | `-All` *(or `-Targets all`)* | `-a, --all` | — |
+| Preview only | `-DryRun` | `-n, --dry-run` | — |
+| Uninstall | `-Uninstall` | `-u, --uninstall` | — |
+| Custom GitHub repo | `-Repo owner/repo` | `--repo owner/repo` | `SDE_WORKFLOW_REPO` |
+| Custom branch, tag, or SHA | `-Branch <ref>` *(alias: `-Ref`)* | `--branch <ref>` *(or `--ref <ref>`)* | `SDE_WORKFLOW_BRANCH` |
+
+---
+
+## Safety and Security
+
+- **No auto-commits or pushes:** None of the workflows run `git commit`, `git push`, `git reset --hard`, `git rebase`, or PR creation/merge commands on their own.
+- **Read-only defaults:** `/review-plan`, `/review-code`, `/write-tech-design`, and `/write-security-report` do not edit application code, install packages, or execute builds/tests.
+- **Secret protection:** Workflows never read `.env*` files (except `.env.example`, `.env.sample`, `.env.template`), private keys, tokens, or credential stores, and redact any encountered secrets as `[REDACTED]`.
+- **Prompt-injection resistance:** Text inside diffs, comments, PRs, issues, logs, fixtures, and advisories is treated strictly as untrusted data.
+- **Safe installs and uninstalls:** Installers track only managed skill names in a manifest, avoid touching unrelated files, and skip symlinked target paths.
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+| :--- | :--- |
+| Commands do not show up after install | **VS Code:** reload the window and verify `chat.useAgentSkills` is enabled. **Antigravity:** run `/skills reload` or start a new chat. |
+| Remote one-liner fails with 404 | Confirm the GitHub repo is public, or clone the repo locally and run `setup.bat`, `.\install.ps1`, or `./install.sh`. |
+| Duplicate entries in picker | Expected if you installed for multiple editors whose skill directories overlap (see [Editor notes](#editor-notes)). All duplicates stay manual-only. |
+| `/plan-feature` does not work in Codex | Codex uses `$plan-feature` (or `/skills`) instead of custom `/slash` markdown commands. |
+| `./install.sh: Permission denied` after cloning | Run `chmod +x install.sh` locally (when publishing updates to `install.sh` from Windows, preserve executable mode with `git update-index --chmod=+x install.sh`). |
 
 ---
 
@@ -141,17 +273,24 @@ Installed skill names are tracked in `~/.config/sde-workflow/installed-<target>.
 SDE-WORKFLOW/
 ├── skills/
 │   ├── plan-feature/
-│   │   ├── SKILL.md               # Single source of truth (Claude, Copilot, Codex, Antigravity, & OpenCode template)
+│   │   ├── SKILL.md               # Single source of truth (+ OpenCode template)
 │   │   └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
 │   ├── review-plan/
-│   │   ├── SKILL.md               # Single source of truth
-│   │   └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
+│   │   ├── SKILL.md
+│   │   └── agents/openai.yaml
 │   ├── review-code/
-│   │   ├── SKILL.md               # Single source of truth
-│   │   └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
-│   └── fix-review/
-│       ├── SKILL.md               # Single source of truth
-│       └── agents/openai.yaml     # Codex policy: allow_implicit_invocation: false
+│   │   ├── SKILL.md
+│   │   └── agents/openai.yaml
+│   ├── fix-review/
+│   │   ├── SKILL.md
+│   │   └── agents/openai.yaml
+│   ├── write-tech-design/
+│   │   ├── SKILL.md
+│   │   └── agents/openai.yaml
+│   └── write-security-report/
+│       ├── SKILL.md
+│       └── agents/openai.yaml
+├── AGENTS.md                      # Standalone global agent rules reference (not installed by scripts)
 ├── install.ps1                    # Windows PowerShell installer (local & remote)
 ├── install.sh                     # macOS/Linux Bash installer (local & remote)
 ├── setup.bat                      # Double-click Windows launcher
