@@ -106,8 +106,8 @@ All commands require explicit invocation and are never auto-triggered by the mod
 | :--- | :--- | :--- | :--- | :--- |
 | `/plan-feature` | `$plan-feature` | Inspects the repo, asks clarifying questions with options, pros, tradeoffs, and recommendations, confirms decisions, then writes an agent-ready plan. | New plan `.md` only (after confirmation) | Self-contained plan (default `docs/plans/YYYY-MM-DD-<slug>.md`) |
 | `/review-plan` | `$review-plan` | Audits a plan against live code for hallucinated paths/symbols, edge cases, risks, and ambiguity before coding starts. | No (read-only unless you ask afterward) | `READY`, `READY WITH MINOR EDITS`, `NEEDS REVISION`, or `BLOCKED — Incomplete Review` |
-| `/review-code` | `$review-code` | Adversarially audits diffs, branches, commits, or paths for bugs, edge cases, security issues, concurrency/data risks, and test gaps. | No (read-only unless you ask afterward) | `APPROVE`, `APPROVE WITH MINOR EDITS`, `REQUEST CHANGES`, or `BLOCKED — Incomplete Review` |
-| `/fix-review` | `$fix-review` | Verifies and fixes review findings, adds regression tests, runs checks, and triggers **1 independent Round-2 re-review** (fresh read-only subagent, or fresh-chat handoff if unavailable). | Code + tests (never commits/pushes) | `READY TO PUSH` or `HOLD — DO NOT PUSH` |
+| `/review-code` | `$review-code` | Adversarially audits diffs, branches, commits, or paths for bugs, edge cases, security issues, concurrency/data risks, and test gaps, and writes a handoff report for `/fix-review`. | New review `.md` only (skip with `no-file`) | Handoff report (default `docs/reviews/YYYY-MM-DD-<slug>.md`) + `APPROVE`, `APPROVE WITH MINOR EDITS`, `REQUEST CHANGES`, or `BLOCKED — Incomplete Review` |
+| `/fix-review` | `$fix-review` | Verifies and fixes review findings from a `/review-code` handoff report (or pasted text), adds regression tests, runs checks, and triggers **1 independent Round-2 re-review** (fresh read-only subagent, or fresh-chat handoff if unavailable). | Code + tests (leaves Round-1 report untouched; never commits/pushes) | `READY TO PUSH` or `HOLD — DO NOT PUSH` |
 | `/write-tech-design` | `$write-tech-design` | Documents an implemented feature as a human-readable Technical Design Document (TDD / RFC / HLD+LLD) with Mermaid diagrams, contracts, mini-ADRs, NFRs, rollout, and file map. | One new `.md` file | `docs/design/YYYY-MM-DD-<slug>.md` (or existing repo doc dir / `out:<path>`) |
 | `/write-security-report` | `$write-security-report` | Investigates a fixed security issue and writes a PSIRT/GHSA, OWASP, NIST-aligned Security Remediation Report with root cause, CVSS vector rationale, variant scan, verification status, and ops actions. | One new `.md` file | `Security_Report_<JiraTicketId>.md` at repo root (or `out:<path>`) |
 
@@ -158,17 +158,21 @@ With no arguments, `/review-code` auto-detects uncommitted changes or the curren
 /review-code main..HEAD docs/plans/YYYY-MM-DD-password-reset.md
 ```
 
+By default, `/review-code` writes a self-contained handoff report to `docs/reviews/YYYY-MM-DD-<slug>.md` (or existing `docs/reviews/` / `reviews/`), capturing the baseline snapshot, findings, missing tests, verification commands, and `/fix-review` handoff notes. Pass `out:<path.md>` to override or `no-file` to print inline without writing.
+
 ### 5. Fix review findings and re-review
 
 Open a **fresh chat window** before pushing to a PR:
 
 ```text
-/fix-review <paste findings or path/to/review.md>
+/fix-review docs/reviews/YYYY-MM-DD-password-reset-review.md
 ```
 
+- Also accepts pasted findings. If run with no arguments, `/fix-review` lists Markdown files in `docs/reviews/` and `reviews/` and asks which one to use.
+- Leaves the Round-1 review handoff file unmodified (immutable audit trail) and checks for drift against its recorded baseline snapshot before editing.
 - Defaults to `CRITICAL` and `MAJOR` findings (add specific IDs like `F1,F2`, or `all`, to include others).
 - Verifies each finding against live code before editing, applies minimal root-cause fixes with regression tests, and runs repository checks.
-- Triggers **exactly 1 independent Round-2 re-review** using a fresh read-only subagent when supported, or prints a ready-to-paste fresh-chat `/review-code` prompt when no subagent tool is available.
+- Triggers **exactly 1 independent Round-2 re-review** using a fresh read-only subagent (`no-file` mode) when supported, or prints a ready-to-paste fresh-chat `/review-code <scope> no-file` prompt when no subagent tool is available.
 - Reports `READY TO PUSH` or `HOLD — DO NOT PUSH`. It never commits or pushes for you.
 
 ### 6. Document a built feature *(optional)*
